@@ -1717,6 +1717,19 @@ window.I18n = (function () {
     'Другой стык: нажми на квадратик между клипами на ленте.': 'Another join: tap the square between clips on the timeline.',
     'Порядок клипов': 'Clip order',
     'Еда за день': 'Food of the day',
+    /* коллаж: запас фото, подсказки */
+    'Цвета шаблона': 'Template colors',
+    'Ждут своей ячейки фото': 'Photos waiting for a cell',
+    'Они встанут сами, если выбрать шаблон, где ячеек больше.': 'They will drop in by themselves if you pick a template with more cells.',
+    'Не поместилось фото': 'Photos that did not fit',
+    'Фото в ячейках': 'Photos in cells',
+    'Написать текст': 'Write the text',
+    'Ячейка очищена.': 'Cell cleared.',
+    'Добавь до восьми фото.': 'Add up to eight photos.',
+    '«Фото в ячейку» ставит снимок из галереи. Двигать и приближать его можно во вкладке «Фото».': '“Photo into cell” adds a picture from the gallery. Move and zoom it in the Photo tab.',
+    'Перетащи фото на другую ячейку, чтобы поменять их местами: здесь или прямо на карточке, когда панель закрыта.': 'Drag a photo onto another cell to swap them: here, or right on the card when the panel is closed.',
+    'Текст шаблона пишется во вкладке «Подпись»: () ставит окошко для фото.': 'The template text is written in the Caption tab: () adds a photo window.',
+    'Текст шаблона пишется во вкладке «Подпись».': 'The template text is written in the Caption tab.',
   };
 
   const KEY = 'lunajour-lang';

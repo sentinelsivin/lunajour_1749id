@@ -40,6 +40,9 @@
 
   let state = defaults();
   let slots = [];
+  /* Свои фото коллажа, которым не хватило ячеек. Встают обратно сами, когда ячеек становится больше:
+     другой шаблон, другой вариант раскладки. Так фото не теряются при переходах. */
+  let spare = [];
   const assets = { bg: null, bgBlob: null, mask: null, maskBlob: null, maskId: 0, stickers: {}, stickerBlobs: {} };
   /* «Мой набор»: ник в углу и фирменные цвета. Один на все карточки, хранится отдельно от черновика */
   let brand = { handle: '', pos: 'br', font: '', color: '#ffffff', size: 1, alpha: 90, auto: true, colors: [] };
@@ -76,16 +79,31 @@
   /* Переход между карточкой и коллажами. Свои снимки переезжают по порядку, пустые места остаются пустыми.
      Пока своих снимков нет, во всех ячейках пример, чтобы шаблон было видно. */
   function setCollage(id) {
-    /* в коллаже серия не нужна: остаётся текущее фото */
-    if (id && series) endSeries();
-    const own = slots.filter(hasPhoto);
+    /* все свои фото по порядку: из ячеек, из запаса и из серии */
+    let own = [...slots.filter(hasPhoto), ...spare];
+    if (series) {
+      if (slots[0] && !collageTpl()) series.items[series.i] = slots[0];
+      const items = series.items.filter(hasPhoto);
+      if (items.length) own = [...items, ...spare];
+    }
     state.collage = id;
     selectedMark = -1;
     const tpl = collageTpl();
-    const n = tpl ? Collages.count(id, state) : mode === 'booth' ? 2 : 1;
-    const filler = () => (own.length ? (tpl ? null : sampleSrc) : sampleSrc);
-    slots = Array.from({ length: n }, (_, i) => own[i] || newSlot(filler()));
-    activeSlot = Math.max(0, own.length < n ? own.length : 0);
+    if (!tpl && own.length > 1 && mode !== 'booth') {
+      /* обычная карточка: несколько фото не прячем, а открываем серией */
+      series = { items: own, i: 0 };
+      slots = [own[0]];
+      spare = [];
+      activeSlot = 0;
+    } else {
+      series = null;
+      const n = tpl ? Collages.count(id, state) : mode === 'booth' ? 2 : 1;
+      const filler = () => (own.length ? (tpl ? null : sampleSrc) : sampleSrc);
+      slots = Array.from({ length: n }, (_, i) => own[i] || newSlot(filler()));
+      spare = own.slice(n);
+      activeSlot = Math.max(0, own.length < n ? own.length : 0);
+    }
+    syncSeries();
     if (Camera.active && phase === 'shoot' && liveSrc) {
       slots[activeSlot] = newSlot(liveSrc);
       slots[activeSlot].flip = Camera.mirrored;
@@ -112,16 +130,27 @@
 
   /* Миниатюры шаблонов рисуются той же отрисовкой, что и карточка, с примером в ячейках. */
   const collageThumbs = new Map();
+  let thumbSet = '';
+  /* свои фото по порядку: из ячеек и запаса, а в серии все её снимки */
+  function ownPhotos() {
+    if (series && !collageTpl()) return series.items.filter(hasPhoto);
+    return [...slots.filter(hasPhoto), ...spare];
+  }
   function collageThumb(id) {
-    const src = thumbSrc();
-    const key = `${id}|${I18n.lang}|${srcKey(src)}`;
+    /* в превью свои фото по порядку, как они лягут в ячейки; своих нет — пример */
+    const own = ownPhotos().slice(0, 12).map((x) => x.src);
+    const srcs = own.length ? own : [thumbSrc()];
+    const set = `${I18n.lang}|${srcs.map(srcKey).join(',')}`;
+    /* набор фото сменился: старые превью больше не нужны */
+    if (set !== thumbSet) { collageThumbs.clear(); thumbSet = set; }
+    const key = `${id}|${set}`;
     if (collageThumbs.has(key)) return collageThumbs.get(key);
     const c = canvas(120, 150);
     const s = { ...defaults(), paper: 'smooth', collage: id, note: { ...defaults().note, title: '', showDate: false } };
     const n = id ? Collages.count(id, s) : 1;
     /* ошибка в одном шаблоне не должна ломать весь экран: такой просто останется без миниатюры */
     try {
-      renderCard(c.getContext('2d'), s, Array.from({ length: n }, () => newSlot(src)), {});
+      renderCard(c.getContext('2d'), s, Array.from({ length: n }, (_, i) => newSlot(srcs[i % srcs.length])), {});
     } catch (err) {
       console.warn('collage thumb', id, err);
     }
@@ -131,6 +160,8 @@
 
   /* раздел вкладки «Макет»: недавние, все, сетки, марки… */
   let collageCat = 'all';
+  /* «Цвета шаблона» раскрыты или свёрнуты: помним, пока открыт редактор */
+  let tintsOpen = false;
   function syncCollages() {
     const grid = $('collageGrid');
     grid.replaceChildren();
@@ -157,7 +188,11 @@
       b.append(c, label);
       b.onclick = () => {
         remember('collage', tpl.id);
-        if (tpl.id !== (state.collage || '')) setCollage(tpl.id);
+        if (tpl.id === (state.collage || '')) return;
+        /* смена шаблона переставляет снимки: записываем их, чтобы «Отменить» вернуло всё как было */
+        bankBefore();
+        setCollage(tpl.id);
+        bankAfter();
       };
       grid.append(b);
     });
@@ -165,7 +200,18 @@
     const groups = $('tintGroups');
     groups.replaceChildren();
     const id = state.collage;
-    Collages.paletteOf(id).forEach((item) => {
+    /* цвета идут последними: варианты и тексты меняют чаще. Если рядов цветов много, они свёрнуты в «Цвета шаблона» */
+    const palette = Collages.paletteOf(id);
+    const tintBox = palette.length > 2 ? document.createElement('details') : document.createDocumentFragment();
+    if (palette.length > 2) {
+      tintBox.className = 'tint-details';
+      tintBox.open = tintsOpen;
+      const sum = document.createElement('summary');
+      sum.textContent = `${t('Цвета шаблона')}: ${palette.length}`;
+      tintBox.append(sum);
+      tintBox.addEventListener('toggle', () => { tintsOpen = tintBox.open; });
+    }
+    palette.forEach((item) => {
       const group = document.createElement('div');
       group.className = 'group';
       const label = document.createElement('span');
@@ -174,7 +220,7 @@
       const row = document.createElement('div');
       row.className = 'swatches';
       group.append(label, row);
-      groups.append(group);
+      tintBox.append(group);
       const current = (state.tints[id] && state.tints[id][item.key]) || 'auto';
       swatches(row, TINT_COLORS, current, (c) => {
         state.tints = { ...state.tints, [id]: { ...(state.tints[id] || {}), [item.key]: c } };
@@ -198,9 +244,11 @@
       item.options.forEach(([value, name]) => chip(row, t(name), value === current, () => {
         const options = { ...(state.tints[id] || {}), [item.key]: value };
         if (id === 'moodboard' && item.key === 'trackTheme') delete options.trackColor;
+        /* от варианта может зависеть число снимков, например у листа марок: записываем их для отмены */
+        bankBefore();
         state.tints = { ...state.tints, [id]: options };
-        /* от варианта может зависеть число снимков, например у листа марок */
         syncSlotCount();
+        bankAfter();
         syncCollages();
         update();
       }));
@@ -212,7 +260,11 @@
         const slider = document.createElement('input'); slider.type = 'range'; slider.min = '0'; slider.max = '90'; slider.step = '1';
         slider.setAttribute('aria-label', t('Высота плашки маршрута'));
         slider.value = state.tints[id]?.headingY ?? (state.tints[id]?.style === 'hand' ? '7' : '21');
+        /* значение видно рядом с подписью: в процентах высоты карточки */
+        const val = document.createElement('b'); val.className = 'val'; val.textContent = `${slider.value}%`;
+        caption.append(' ', val);
         slider.addEventListener('input', () => {
+          val.textContent = `${slider.value}%`;
           state.tints = { ...state.tints, [id]: { ...(state.tints[id] || {}), headingY: slider.value } }; update();
         });
         label.append(caption, slider); groups.append(label);
@@ -247,15 +299,26 @@
         label.append(caption, input); groups.append(label);
       });
     }
+    groups.append(tintBox);
     $('collageShuffle').hidden = !(tpl && tpl.shuffle);
     /* у вырезок кнопка тасует кусочки, у остальных шаблонов всю раскладку */
     if (tpl && tpl.shuffle) {
       const label = { moodboard: 'Перемешать фото', cutouts: 'Перемешать вырезки' };
       $('collageShuffle').textContent = t(label[tpl.id] || 'Перемешать');
     }
-    $('cellHelp').textContent = t(tpl?.id === 'moodboard'
-      ? 'Добавь до восьми фото. Перетащи фото на другую ячейку, чтобы поменять их местами.'
-      : 'Нажми на ячейку на карточке, чтобы выбрать её. Несколько фото из галереи разложатся по пустым ячейкам. Перетащи фото на другую ячейку, чтобы поменять их местами. Текст и окошки фраз пишутся во вкладке «Подпись»: () ставит окошко.');
+    /* подсказка про то, что есть у этого шаблона: несколько ячеек, текст из «Подписи», окошки фраз */
+    const cells = tpl ? Collages.count(tpl.id, state) : 1;
+    const help = [];
+    if (tpl?.id === 'moodboard') help.push('Добавь до восьми фото.');
+    else if (cells > 1) help.push('Нажми на ячейку на карточке, чтобы выбрать её. Несколько фото из галереи разложатся по пустым ячейкам.');
+    else help.push('«Фото в ячейку» ставит снимок из галереи. Двигать и приближать его можно во вкладке «Фото».');
+    if (cells > 1) help.push('Перетащи фото на другую ячейку, чтобы поменять их местами: здесь или прямо на карточке, когда панель закрыта.');
+    const words = !!(tpl && tpl.sample);
+    if (words) help.push(tpl.sample.includes('()') ? 'Текст шаблона пишется во вкладке «Подпись»: () ставит окошко для фото.' : 'Текст шаблона пишется во вкладке «Подпись».');
+    $('cellHelp').textContent = help.map((x) => t(x)).join(' ');
+    $('collageTextRow').hidden = !words;
+    $('spareNote').hidden = !spare.length;
+    $('spareNote').textContent = `${t('Ждут своей ячейки фото')}: ${spare.length}. ${t('Они встанут сами, если выбрать шаблон, где ячеек больше.')}`;
     $('markTools').hidden = !(tpl && tpl.marks);
     $('cellButtons').hidden = !!(tpl && tpl.marks);
     keepInView($('collageGrid'));
@@ -265,9 +328,14 @@
   function syncSlotCount() {
     if (!collageTpl() || !collageTpl().layout) return;
     const n = Collages.count(state.collage, state);
-    const anyOwn = slots.some(hasPhoto);
-    while (slots.length < n) slots.push(newSlot(anyOwn ? null : sampleSrc));
-    if (slots.length > n) slots = slots.slice(0, n);
+    const anyOwn = slots.some(hasPhoto) || spare.length > 0;
+    /* ячеек стало больше: сначала фото из запаса */
+    while (slots.length < n) slots.push(spare.length ? spare.shift() : newSlot(anyOwn ? null : sampleSrc));
+    /* меньше: лишние фото уходят в запас, а не пропадают */
+    if (slots.length > n) {
+      spare = [...slots.slice(n).filter(hasPhoto), ...spare];
+      slots = slots.slice(0, n);
+    }
     activeSlot = Math.min(activeSlot, slots.length - 1);
   }
 
@@ -632,7 +700,7 @@
       ctx.restore();
       return;
     }
-    if (collageTpl() && (tab === 'collage' || tab === 'photo')) {
+    if (collageTpl() && (tab === 'collage' || tab === 'photo' || swapHover >= 0)) {
       const c = Collages.cellOf(collageGeo(), activeSlot);
       if (!c) return;
       ctx.save();
@@ -693,9 +761,13 @@
   function placeToast(el) {
     const dock = document.querySelector('.dock');
     const r = dock && dock.getBoundingClientRect();
-    const low = phase === 'edit' && $('vlog').hidden && matchMedia('(max-width: 860px)').matches && r && r.top > innerHeight * 0.3;
+    /* стрелки серии стоят над панелью: сообщение встаёт ещё выше, чтобы их не закрывать */
+    const bar = $('seriesBar');
+    const br = bar && !bar.hidden && bar.offsetParent ? bar.getBoundingClientRect() : null;
+    const edge = Math.min(r ? r.top : innerHeight, br && br.height ? br.top : innerHeight);
+    const low = phase === 'edit' && $('vlog').hidden && matchMedia('(max-width: 860px)').matches && !!r && edge > innerHeight * 0.3;
     el.style.top = low ? 'auto' : '';
-    el.style.bottom = low ? `${Math.round(innerHeight - r.top + 10)}px` : '';
+    el.style.bottom = low ? `${Math.round(innerHeight - edge + 10)}px` : '';
   }
 
   /* Запись в память браузера не удалась: говорим сразу, а не после перезагрузки, когда фото уже не вернуть.
@@ -750,6 +822,7 @@
 
   function resetSlots() {
     boothIndex = 0;
+    spare = [];
     activeSlot = 0;
     const live = Camera.active ? liveSrc : sampleSrc;
     const tpl = collageTpl();
@@ -996,15 +1069,10 @@
       /* одно новое фото на старте: прежняя серия больше не нужна */
       series = null;
       if (collageTpl()) {
-        /* первое фото в выбранную ячейку, остальные по пустым ячейкам дальше */
-        let i = activeSlot;
-        for (const file of list) {
-          const src = isVideoFile(file) ? await videoSrc(file) : await imageSrc(file);
-          slots[i] = newSlot(src);
-          activeSlot = i;
-          i = nextEmpty(i);
-          if (i < 0) break;
-        }
+        const srcs = [];
+        for (const file of list) srcs.push(isVideoFile(file) ? await videoSrc(file) : await imageSrc(file));
+        const placed = fillCells(srcs);
+        if (placed.extra) setTimeout(() => toast(`${t('Не поместилось фото')}: ${placed.extra}. ${t('Они встанут сами, если выбрать шаблон, где ячеек больше.')}`), 400);
         /* после примера остальные ячейки становятся пустыми, чтобы было видно, что ещё заполнить */
         slots.forEach((s, k) => { if (s.src && s.src.kind === 'sample') slots[k] = newSlot(null); });
         const left = slots.filter((s) => !hasPhoto(s)).length;
@@ -1100,6 +1168,7 @@
         maskBlob: assets.maskBlob,
         stickers: Object.entries(assets.stickerBlobs).filter(([id]) => !id.startsWith('c') || state.layers.some((l) => l.img === id)),
         series: series ? { i: series.i, items: series.items.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })) } : null,
+        spare: spare.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })),
       });
     }, 700);
   }
@@ -1163,6 +1232,15 @@
         series = { items, i: Math.min(draft.series.i || 0, items.length - 1) };
         slots = [series.items[series.i]];
       } catch { series = null; }
+    }
+    /* запас коллажа: фото, которым сейчас не хватило ячеек */
+    spare = [];
+    for (const s of draft.spare || []) {
+      if (!s.blob) continue;
+      try {
+        const src = s.kind === 'video' ? await videoSrc(s.blob) : await imageSrc(s.blob);
+        spare.push({ ...newSlot(src), x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn || 0, tilt: s.tilt || 0 });
+      } catch { /* испорченный файл просто не вернётся */ }
     }
     for (const [id, blob] of draft.stickers || []) {
       try {
@@ -1350,20 +1428,39 @@
   const photoBank = new Map();
   let photoRev = 0;
   const cloneSlots = (list) => list.map((s) => ({ ...s }));
+  /* всё о снимках сразу: ячейки, запас коллажа и серия */
+  const photoState = () => ({ slots: cloneSlots(slots), spare: cloneSlots(spare), series: series ? { items: cloneSlots(series.items), i: series.i } : null });
   function bankBefore() {
     const pv = state.pv || 0;
-    if (!photoBank.has(pv)) photoBank.set(pv, cloneSlots(slots));
+    if (series && slots[0] && !collageTpl()) series.items[series.i] = slots[0];
+    if (!photoBank.has(pv)) photoBank.set(pv, photoState());
     commitHistory();
   }
   function bankAfter() {
     photoRev = Math.max(photoRev, state.pv || 0) + 1;
     state.pv = photoRev;
-    photoBank.set(photoRev, cloneSlots(slots));
+    if (series && slots[0] && !collageTpl()) series.items[series.i] = slots[0];
+    photoBank.set(photoRev, photoState());
     if (photoBank.size > 30) photoBank.delete(photoBank.keys().next().value);
-    if (series && slots[0]) series.items[series.i] = slots[0];
   }
   const undoToast = (text) => toast(t(text), { label: t('Вернуть прежнее'), run: undo });
   const srcOf = (file) => (isVideoFile(file) ? videoSrc(file) : imageSrc(file));
+  /* Фото в коллаж: первое в выбранную ячейку, остальные по пустым дальше, лишние в запас. */
+  function fillCells(srcs) {
+    let i = activeSlot;
+    const replaced = hasPhoto(slots[i]);
+    let count = 0;
+    const extra = [];
+    for (const src of srcs) {
+      if (i < 0) { extra.push(newSlot(src)); continue; }
+      slots[i] = newSlot(src);
+      activeSlot = i;
+      count++;
+      i = nextEmpty(i);
+    }
+    spare = [...spare, ...extra];
+    return { replaced, count, extra: extra.length };
+  }
 
   /* Новое фото на место старого, оформление остаётся. Несколько фото в обычной карточке становятся серией,
      в коллаже раскладываются по ячейкам начиная с выбранной. */
@@ -1379,14 +1476,13 @@
       return;
     }
     bankBefore();
+    let message = srcs.length > 1 && !collageTpl() ? 'Фото открыты серией, оформление общее.' : 'Фото заменено, оформление осталось.';
     if (collageTpl()) {
-      let i = activeSlot;
-      for (const src of srcs) {
-        slots[i] = newSlot(src);
-        activeSlot = i;
-        i = nextEmpty(i);
-        if (i < 0) break;
-      }
+      const placed = fillCells(srcs);
+      message = placed.extra
+        ? `${t('Не поместилось фото')}: ${placed.extra}. ${t('Они встанут сами, если выбрать шаблон, где ячеек больше.')}`
+        : placed.replaced && placed.count === 1 ? 'Фото заменено, оформление осталось.'
+          : `${t('Фото в ячейках')}: ${placed.count}.`;
     } else if (srcs.length > 1 && mode !== 'booth') {
       startSeries(srcs);
     } else {
@@ -1396,8 +1492,10 @@
     autoVideo();
     syncSlotUI();
     syncSeries();
+    /* в коллаже могли появиться фото в запасе: панель и превью шаблонов это показывают */
+    if (collageTpl()) syncCollages();
     update();
-    undoToast(srcs.length > 1 && !collageTpl() ? 'Фото открыты серией, оформление общее.' : 'Фото заменено, оформление осталось.');
+    undoToast(message);
   }
   const pickReplacement = () => $('filePhoto').click();
 
@@ -1539,6 +1637,9 @@
     clearTimeout(draftTimer);
     Store.del('draft');
     endSeries();
+    /* новая карточка: прежние снимки и запас коллажа не нужны */
+    slots = [];
+    spare = [];
     const ratio = state.ratio;
     state = { ...defaults(), ratio };
     /* сначала экран съёмки: тогда сброс коллажа не запишет пустой черновик */
@@ -2081,7 +2182,8 @@
     let B;
     try { A = JSON.parse(a); B = JSON.parse(b); } catch { return ''; }
     const differs = (k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]);
-    const order = ['pv', 'layers', 'fx', 'fx2', 'scan', 'motif', 'pieces', 'collage', 'tints', 'marks', 'paper', 'paperColor', 'note', 'adjust', 'ratio', 'paperPos'];
+    /* смена коллажа тоже меняет снимки (pv): называем коллаж, это понятнее, чем «фото» */
+    const order = ['collage', 'pv', 'layers', 'fx', 'fx2', 'scan', 'motif', 'pieces', 'tints', 'marks', 'paper', 'paperColor', 'note', 'adjust', 'ratio', 'paperPos'];
     const k = order.find(differs) || Object.keys({ ...A, ...B }).find(differs);
     if (!k) return '';
     const named = (what, name) => (name ? `${t(what)} «${t(name)}»` : t(what));
@@ -2273,13 +2375,14 @@
 
   /* Начать заново: всё оформление как у новой карточки, снимки и размер карточки остаются */
   function resetCard() {
-    commitHistory();
+    bankBefore();
     const had = state.collage;
     state = { ...defaults(), ratio: state.ratio, collage: had, pv: state.pv };
     selectedLayer = -1;
     multiMode = false;
     multi = new Set();
     setCollage('');
+    bankAfter();
     category = 'stars';
     syncAll();
     syncLayerTools();
@@ -3262,6 +3365,16 @@
     card.addEventListener('pointercancel', endSwap);
 
     card.addEventListener('pointerdown', (e) => {
+      /* панель закрыта: фото коллажа можно перетащить на другую ячейку прямо на карточке */
+      if (!tab && phase === 'edit' && collageTpl() && !collageTpl().marks && !collageTpl().movableStops && slots.length > 1) {
+        const box = card.getBoundingClientRect();
+        const i = slotAt(((e.clientX - box.left) / box.width) * card.width, ((e.clientY - box.top) / box.height) * card.height);
+        if (i >= 0 && hasPhoto(slots[i])) {
+          activeSlot = i;
+          swap = { from: i, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+        }
+        return;
+      }
       if (tab === 'collage' && collageTpl() && collageTpl().marks) return;
       const picking = tab === 'collage' && !!collageTpl();
       if ((tab !== 'photo' && !picking) || !slots.length) return;
@@ -5630,15 +5743,21 @@
     const pvBefore = state.pv || 0;
     state = JSON.parse(json);
     /* у этого шага истории были другие снимки: достаём их из банка */
+    let photosBack = false;
     if ((state.pv || 0) !== pvBefore && photoBank.has(state.pv || 0)) {
-      slots = cloneSlots(photoBank.get(state.pv || 0));
-      activeSlot = Math.min(activeSlot, slots.length - 1);
-      if (series && slots[0] && !collageTpl()) series.items[series.i] = slots[0];
+      const b = photoBank.get(state.pv || 0);
+      slots = cloneSlots(b.slots);
+      spare = cloneSlots(b.spare || []);
+      series = b.series ? { items: cloneSlots(b.series.items), i: b.series.i } : null;
+      activeSlot = Math.max(0, Math.min(activeSlot, slots.length - 1));
+      photosBack = true;
+      syncSeries();
       syncSlotUI();
     }
     selectedLayer = -1;
     selectedMark = -1;
-    if (state.collage !== before) setCollage(state.collage);
+    /* снимки этого шага уже из банка: раскладывать их заново не нужно */
+    if (state.collage !== before) { if (photosBack) syncKind(); else setCollage(state.collage); }
     else syncSlotCount();
     syncAll();
     syncLayerTools();
@@ -6129,10 +6248,20 @@
       setPhase('shoot');
       openCamera(Camera.start).then((ok) => { if (!ok) syncStarter(); });
     };
+    /* текст фраз живёт в «Подписи»: кнопка ведёт туда */
+    $('collageText').onclick = () => {
+      document.querySelector('.panels').scrollTop = 0;
+      setTab('note');
+      showHint('note');
+    };
     $('cellClear').onclick = () => {
+      if (!hasPhoto(slots[activeSlot])) return;
+      bankBefore();
       slots[activeSlot] = newSlot(null);
+      bankAfter();
       syncSlotUI();
       update();
+      undoToast('Ячейка очищена.');
     };
 
     $('shuffle').onclick = () => {
@@ -6435,6 +6564,8 @@
     if (tab === 'motion') syncMotion();
     syncCtx();
     invalidate();
+    /* панель открылась или закрылась: сообщение переезжает к её новому краю, а не висит посреди карточки */
+    setTimeout(() => { if (!$('toast').hidden) placeToast($('toast')); }, 350);
   }
   function openTool(name) {
     toolSnap = JSON.stringify(state);

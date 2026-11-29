@@ -890,6 +890,12 @@ details.fine > summary { cursor: pointer; padding: 6px 0; color: var(--muted); f
 details.fine > summary::-webkit-details-marker { display: none; }
 details.fine > summary::after { content: ' ▾'; }
 details.fine[open] > summary::after { content: ' ▴'; }
+/* цвета шаблона коллажа: свёрнуты, если их много */
+details.tint-details { display: grid; gap: 12px; border-top: 1px solid var(--hairline); padding-top: 4px; }
+details.tint-details > summary { cursor: pointer; padding: 8px 0; color: var(--bone); font: 500 14px var(--body); list-style: none; }
+details.tint-details > summary::-webkit-details-marker { display: none; }
+details.tint-details > summary::after { content: ' ▾'; color: var(--muted); }
+details.tint-details[open] > summary::after { content: ' ▴'; }
 details.fine > .slider { margin-top: 12px; }
 /* подсказки для своего устройства */
 @media (hover: none) { .hint[data-dev="desk"] { display: none !important; } }
