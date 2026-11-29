@@ -22,7 +22,7 @@ window.Effects = (function () {
     { id: 'points', cat: 'light', name: 'Точки', color: '#ff5a1f', text: '' },
     { id: 'frameLetters', cat: 'letters', name: 'Буквы рамкой', color: '#ffffff', text: '' },
     { id: 'colLetters', cat: 'letters', name: 'Буквы столбцами', color: '#ffffff', text: '' },
-    { id: 'pixels', cat: 'glitch', name: 'Пиксели', color: '#e01b1b', text: 'SUNBURN' },
+    { id: 'pixels', cat: 'glitch', name: 'Пиксельный глитч', color: '#e01b1b', text: 'SUNBURN' },
     { id: 'ascii', cat: 'glitch', name: 'ASCII', color: '#c4161c', text: '',
       styles: [{ id: 'fade', name: 'С краю' }, { id: 'full', name: 'Весь кадр', color: '#c9d4ff' }, { id: 'boxed', name: 'Цифры в клетках', color: '#2a17f5' }, { id: 'paper', name: 'На бумаге' }] },
     { id: 'morse', cat: 'letters', name: 'Морзе', color: '#ffffff', text: 'STAY' },

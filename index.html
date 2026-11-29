@@ -38,7 +38,6 @@
         <button class="btn small icon" id="searchBtn" type="button" aria-label="Найти функцию" title="Найти функцию (Ctrl+K)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></button>
         <button class="btn small" id="undoBtn" type="button" aria-label="Отменить" title="Отменить (Ctrl+Z)" disabled>↶</button>
         <button class="btn small" id="redoBtn" type="button" aria-label="Вернуть" title="Вернуть (Ctrl+Shift+Z)" disabled>↷</button>
-        <button class="btn small icon edit-only" id="compareBtn" type="button" aria-label="Сравнить с исходным фото" title="Нажми: шторка до и после. Удерживай: без эффектов и цвета (пробел)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
         <button class="btn small icon" id="moreBtn" type="button" aria-label="Ещё" title="Меню: план ленты, мой набор, стили, язык" aria-expanded="false" aria-controls="moreMenu">⋯</button>
         <button class="btn small primary edit-only" id="finish" type="button">Сохранить</button>
       </div>
@@ -61,12 +60,10 @@
           <p class="hint">Розовым видно, что закроют кнопки и подписи. «Сетка»: что останется в профиле. В файл не попадает.</p>
         </div>
         <span class="menu-head">Эта карточка</span>
-        <div class="group"><span class="label">Мои стили</span>
-          <div class="thumbs" id="styleGrid"></div>
-          <p class="hint">Стиль запоминает всё оформление, кроме самих фото.</p>
+        <div class="group"><button class="btn" id="retake" type="button">Другое фото, то же оформление</button>
+          <p class="hint">Снять или выбрать новое фото, а фигуры, цвет, эффекты и подпись оставить.</p>
         </div>
-        <button class="btn" id="retake" type="button">Новый снимок</button>
-        <div class="group"><button class="btn" id="resetCard" type="button">Начать заново</button>
+        <div class="group"><button class="btn" id="resetCard" type="button">Сбросить оформление</button>
           <p class="hint">Карточка вернётся к чистому виду, загруженные фото останутся. Передумаешь: «Отменить».</p>
         </div>
         <span class="menu-head">Приложение</span>
@@ -116,11 +113,12 @@
     <button class="expand" id="expandCard" type="button" aria-label="Карточка на весь экран" aria-pressed="false">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
     </button>
+    <button class="expand compare edit-only" id="compareBtn" type="button" aria-label="Сравнить с исходным фото" title="Нажми: шторка до и после. Удерживай: без эффектов и цвета (пробел)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
     <div class="countdown" id="countdown" hidden></div>
     <div class="out-bar" id="outBar" hidden>
       <div class="seg" id="outSeg" role="radiogroup" aria-label="Что делаем">
         <button type="button" data-v="photo">Фото</button>
-        <button type="button" data-v="video">Видео</button>
+        <button type="button" data-v="video">Ролик</button>
       </div>
       <button type="button" id="playBtn" aria-label="Смотреть с начала, с музыкой" title="Смотреть с начала, с музыкой" aria-pressed="false" hidden>▶</button>
     </div>
@@ -178,7 +176,7 @@
       <button type="button" data-sec="fx"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v4M10 14v4M2 10h4M14 10h4M4.5 4.5L7 7M13 13l2.5 2.5M15.5 4.5L13 7M7 13l-2.5 2.5"/></svg><span>Эффекты</span></button>
       <button type="button" data-sec="layout"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Макет</span></button>
       <button type="button" data-sec="text"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.9 4.1L14 8l-4.1 1.9L8 14l-1.9-4.1L2 8l4.1-1.9L8 2Zm7 10v6m-3-3h6"/></svg><span>Декор</span></button>
-      <button type="button" data-sec="video" hidden><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l9 6-9 6z"/><path d="M16.5 6.5c1 1 1 6 0 7" stroke-linecap="round"/></svg><span>Видео</span></button>
+      <button type="button" data-sec="video" hidden><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l9 6-9 6z"/><path d="M16.5 6.5c1 1 1 6 0 7" stroke-linecap="round"/></svg><span>Ролик</span></button>
     </nav>
     <div class="panel-head" id="panelHead">
       <button class="btn small" id="toolCancel" type="button" title="Отменить изменения в этом разделе">Отменить</button>
@@ -260,6 +258,7 @@
       </section>
 
       <section class="panel" data-panel="collage" hidden>
+        <div class="chips" id="collageCats"></div>
         <div class="thumbs" id="collageGrid"></div>
         <div class="group" id="cellTools" hidden>
           <div class="group" id="cellButtons">
@@ -429,6 +428,11 @@
         <p class="hint">Рисуй пальцем или мышью прямо по карточке. Нарисованное можно двигать, крутить и перекрашивать во вкладке «Стикеры и надписи».</p>
       </section>
 
+      <section class="panel" data-panel="styles" hidden>
+        <div class="thumbs" id="styleGrid"></div>
+        <p class="hint">Стиль запоминает всё оформление карточки, кроме самих фото: формат, бумагу, фигуру, коллаж, цвет, эффекты, сканер и подпись. Нажми «+», чтобы сохранить текущее.</p>
+      </section>
+
       <section class="panel" data-panel="paper" hidden>
         <div class="thumbs papers" id="paperList"></div>
         <div class="thumbs" id="templateGrid"></div>
@@ -468,6 +472,7 @@
 
       <section class="panel" data-panel="color" hidden>
         <!-- шаблоны цвета на своём фото, у выбранного своя сила -->
+        <div class="chips" id="lookCats"></div>
         <div class="thumbs" id="lookGrid"></div>
         <label class="slider" id="lookMixField" hidden>Сила шаблона<input id="lookMix" type="range" min="0" max="1" step="0.01" data-def="1"></label>
         <div class="chips" id="adjSub"></div>
@@ -609,8 +614,8 @@
               <label class="field" id="scanStatusField">Статусы внизу<input type="text" maxlength="200" data-bind="scan.status" placeholder="Biometric identification ON"></label>
             </div>
             <div class="group" data-sub="video" hidden>
-              <p class="hint">Как сканер двигается в ролике, теперь настраивается в разделе «Видео».</p>
-              <button class="btn" id="scanToVideo" type="button">Открыть «Видео»</button>
+              <p class="hint">Как сканер двигается в ролике, теперь настраивается в разделе «Ролик».</p>
+              <button class="btn" id="scanToVideo" type="button">Открыть «Ролик»</button>
             </div>
           </div>
         </div>
@@ -792,7 +797,7 @@
 
 <dialog class="sheet" id="retakeSheet" aria-labelledby="retakeTitle">
   <div class="sheet-head">
-    <h2 id="retakeTitle">Новый снимок</h2>
+    <h2 id="retakeTitle">Другое фото, то же оформление</h2>
     <button class="btn small" id="retakeClose" type="button">Закрыть</button>
   </div>
   <div class="sheet-list">
@@ -850,7 +855,7 @@
 </dialog>
 <dialog class="sheet" id="exportSheet" aria-labelledby="exportTitle">
   <div class="sheet-head">
-    <h2 id="exportTitle">Куда отправить карточку</h2>
+    <h2 id="exportTitle">Сохранить или поделиться</h2>
     <button class="btn small" id="exportClose" type="button">Закрыть</button>
   </div>
   <div class="sheet-list">

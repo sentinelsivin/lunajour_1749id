@@ -318,6 +318,10 @@ button { cursor: pointer; }
 
 /* шапка редактора: новый снимок, отмена, сравнение и «Готово» */
 .edit-only { display: none; }
+/* «Сравнить» живёт под кнопкой полного экрана, чтобы шапка на телефоне не была тесной */
+.expand.compare { top: 54px; }
+.app.view .expand.compare { display: none; }
+.expand.compare.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .app.editing .edit-only { display: inline-grid; place-items: center; }
 .btn.icon { padding: 4px 7px; }
 .history .btn.primary { font-size: 14px; padding: 4px 14px; }
@@ -486,6 +490,7 @@ button { cursor: pointer; }
 .memory-head span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .memory-row .hint { margin: 0; }
 .memory-row .btn.danger { color: var(--danger); border-color: var(--danger); }
+#scanMineDelete.danger { color: var(--danger); border-color: var(--danger); }
 
 .toast {
   position: fixed;
@@ -568,6 +573,7 @@ button { cursor: pointer; }
 
   #card { max-width: calc(100% - 16px); max-height: calc(100% - 12px); }
   .expand { top: 6px; right: 8px; }
+  .expand.compare { top: 48px; }
 
   /* Панель лежит поверх пустого ряда сетки, поэтому её высота меняется плавно и не двигает карточку. */
   .dock {
@@ -1166,6 +1172,7 @@ button.vlog-title svg { flex: none; opacity: .6; }
 .vlog-tools.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 .vlog-tools.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
 .vlog-tools.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.vlog-tools button.idle { opacity: .45; }
 /* вкладки группы над настройками: Карточка / Макет / Фигура, Цвет / Эффект / Сканер */
 .vlog-group-tabs { margin-bottom: 4px; }
 .vlog-group-tabs button { flex: 1; }
