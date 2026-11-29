@@ -1472,7 +1472,7 @@
       },
     },
     {
-      id: 'moodboard', name: 'Мудборд', noNote: true, sample: 'Happy day Pretty girl!', box: [1, 1.15],
+      id: 'moodboardPaper', name: 'Мудборд на рваной бумаге', noNote: true, sample: 'Happy day Pretty girl!', box: [1, 1.15],
       palette: [
         { key: 'paper', name: 'Рваная бумага', def: '#f6d6dd' },
         { key: 'tape', name: 'Скотч', def: '#eca0b9' },
@@ -3995,5 +3995,17 @@
     },
   });
 
-  window.Collages = { COLLAGES, ready: collageAssetsReady, COLORABLE, hasColorFrame, paletteOf, count, byId, geometry, cellAt, cellOf, drawFrame, drawOver, clipBox, clipCell };
+  /* Разделы во вкладке «Макет». Новый шаблон без раздела попадает в «Сетки и кадры». */
+  const CATS = [
+    { id: 'grid', name: 'Сетки и кадры', ids: ['duo', 'grid4', 'mosaic', 'triptych', 'diptych', 'gallery', 'nineBits', 'scatterGrid', 'eyeStrip', 'eyeBand', 'splitStrip', 'stripOver', 'numbered', 'horizon', 'slider', 'bracketed', 'redBlocks', 'clipTall', 'clipStrips'] },
+    { id: 'film', name: 'Плёнка и фотобудки', ids: ['film', 'booth', 'polaroids', 'appleBooth', 'drinkBooth', 'soulFilm'] },
+    { id: 'stamps', name: 'Марки', ids: ['stamps', 'stamps6', 'spiralStamps', 'stampStrip', 'stampSheet'] },
+    { id: 'frames', name: 'Рамки и формы', ids: ['circles', 'heart', 'wavy', 'clipped', 'ovalLace', 'laceMirror', 'heirloomOval', 'heirloomPair', 'heartLetter', 'twoClouds', 'tags'] },
+    { id: 'scrap', name: 'Скрапбук', ids: ['moodboard', 'moodboardPaper', 'pinboard', 'desktop', 'notebookPage', 'threeOnFabric', 'stitchOverlay', 'sweetThings', 'stitchedCorners', 'doodles', 'cutouts', 'eyeshadow', 'wishBasket'] },
+    { id: 'text', name: 'С текстом', ids: ['phrase', 'phraseLetters', 'phraseOver', 'scatterWords', 'favorite', 'recap', 'calendar', 'memoryRoute'] },
+    { id: 'ui', name: 'Как экран', ids: ['mac', 'captcha', 'musicWidget', 'marked', 'markedNet', 'mindmap'] },
+  ];
+  const catOf = (id) => (CATS.find((c) => c.ids.includes(id)) || CATS[0]).id;
+
+  window.Collages = { COLLAGES, CATS, catOf, ready: collageAssetsReady, COLORABLE, hasColorFrame, paletteOf, count, byId, geometry, cellAt, cellOf, drawFrame, drawOver, clipBox, clipCell };
 })();

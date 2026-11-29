@@ -1244,6 +1244,7 @@ window.Vlog = (function () {
       if (o.layer.type === 'text') nav.append(toolBtn('text', 'Текст', sheet === 'text'));
       else nav.append(toolBtn('style', 'Вид', sheet === 'style'));
       nav.append(toolBtn('anim', 'Появление', sheet === 'anim'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
+      requestAnimationFrame(fadeTools);
       return;
     }
     if (!c) {
@@ -1251,6 +1252,9 @@ window.Vlog = (function () {
         toolBtn('add', 'Добавить'), toolBtn('auto', 'Собрать', sheet === 'auto'), toolBtn('split', 'Разрезать'), toolBtn('newText', 'Текст'), toolBtn('stickers', 'Стикеры', sheet === 'stickers'), toolBtn('newFx', 'Эффект'), toolBtn('voice', 'Озвучка', sheet === 'voice'), toolBtn('subs', 'Субтитры', sheet === 'subs'),
         toolBtn('trans', 'Переход', sheet === 'trans'), toolBtn('music', 'Музыка', sheet === 'music'), toolBtn('format', 'Формат', sheet === 'format'),
       );
+      /* без клипов этим инструментам не с чем работать: они бледнее и при нажатии подсказывают, что делать */
+      if (!p.clips.length) nav.querySelectorAll('button').forEach((b) => b.classList.toggle('idle', NEEDS_CLIPS.includes(b.dataset.tool)));
+      requestAnimationFrame(fadeTools);
       return;
     }
     if (multiOn()) {
@@ -1314,8 +1318,11 @@ window.Vlog = (function () {
     nav.classList.toggle('more-l', nav.scrollLeft > 2);
   }
 
+  /* инструменты, которым нужен хотя бы один клип */
+  const NEEDS_CLIPS = ['split', 'newText', 'stickers', 'newFx', 'voice', 'subs', 'trans'];
   function runTool(id) {
     if (id === 'add') return $('vlogFiles').click();
+    if (!p.clips.length && NEEDS_CLIPS.includes(id)) return toast(t('Сначала добавь клипы и фото.'));
     if (id === 'back') { select(-1); return selectOv(''); }
     if (multiOn() && (id === 'dup' || id === 'del')) {
       const ids = new Set(targets().map((c) => c.id));
@@ -2573,8 +2580,8 @@ window.Vlog = (function () {
     body.append(grid);
     if (c.card) body.append(toAll('Ко всем клипам', () => p.clips.forEach((x) => { x.card = JSON.parse(JSON.stringify(c.card)); x.cardId = c.cardId; })));
     body.append(el('p', 'hint', t(myStyles.length || now
-      ? 'Клип играет внутри карточки: бумага, фигуры, коллаж, эффекты и подпись из редактора. Свой стиль сохраняется в редакторе: меню ⋯ → Мои стили.'
-      : 'Оформи карточку в редакторе и сохрани её как стиль (меню ⋯ → Мои стили): здесь клип заиграет внутри неё.')));
+      ? 'Клип играет внутри карточки: бумага, фигуры, коллаж, эффекты и подпись из редактора. Свой стиль сохраняется в редакторе: «Декор» → «Мои стили».'
+      : 'Оформи карточку в редакторе и сохрани её как стиль («Декор» → «Мои стили»): здесь клип заиграет внутри неё.')));
   }
 
   /* кадр клипа: как вписать, масштаб, движение фото; сдвиг — пальцем по просмотру */

@@ -129,10 +129,23 @@
     return c;
   }
 
+  /* раздел вкладки «Макет»: недавние, все, сетки, марки… */
+  let collageCat = 'all';
   function syncCollages() {
     const grid = $('collageGrid');
     grid.replaceChildren();
-    [{ id: '', name: 'Обычная карточка' }, ...Collages.COLLAGES].forEach((tpl) => {
+    const cats = $('collageCats');
+    cats.replaceChildren();
+    const rec = recentOf('collage').filter((id) => Collages.byId(id));
+    if (collageCat === 'recent' && !rec.length) collageCat = 'all';
+    const pickCat = (id) => () => { collageCat = id; document.querySelector('.panels').scrollTop = 0; syncCollages(); };
+    if (rec.length) chip(cats, t('Недавние'), collageCat === 'recent', pickCat('recent'));
+    chip(cats, t('Все'), collageCat === 'all', pickCat('all'));
+    Collages.CATS.forEach((c) => chip(cats, t(c.name), collageCat === c.id, pickCat(c.id)));
+    const list = collageCat === 'recent' ? rec.map((id) => Collages.byId(id))
+      : Collages.COLLAGES.filter((tpl) => collageCat === 'all' || Collages.catOf(tpl.id) === collageCat);
+    /* «Обычная карточка» всегда первой, чтобы из любого раздела можно было вернуться */
+    [{ id: '', name: 'Обычная карточка' }, ...list].forEach((tpl) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'thumb';
@@ -143,6 +156,7 @@
       label.textContent = t(tpl.name);
       b.append(c, label);
       b.onclick = () => {
+        remember('collage', tpl.id);
         if (tpl.id !== (state.collage || '')) setCollage(tpl.id);
       };
       grid.append(b);
@@ -347,7 +361,7 @@
     else playT0 = performance.now();
     syncMotion();
     update();
-    if (v === 'video') toast(t('Режим видео: карточка двигается, как в ролике. Длина и музыка в разделе «Видео» внизу.'));
+    if (v === 'video') toast(t('Карточка сохранится роликом и уже двигается, как в нём. Длина и музыка в разделе «Ролик» внизу. Смонтировать несколько клипов — во «Влоге» вверху.'));
   }
   /* загрузили видео: сразу режим «Видео», длина ролика по клипу */
   function autoVideo() {
@@ -1589,7 +1603,21 @@
       box.hidden = true;
       restoreDraft(draft).catch(() => toast(t('Черновик не открылся.')));
     };
-    $('resumeNew').onclick = () => { box.hidden = true; };
+    /* «Новая» забывает черновик, иначе он предлагался бы при каждом запуске; передумать можно во всплывашке */
+    $('resumeNew').onclick = () => {
+      box.hidden = true;
+      Store.del('draft');
+      toast(t('Черновик удалён.'), { label: t('Восстановить'), run: () => { Store.set('draft', draft).catch(() => {}); showResume(draft); } });
+    };
+  }
+  /* черновик стоит предлагать, если в нём своё фото или хоть какое-то оформление, а не пустой пример */
+  function draftWorthKeeping(draft) {
+    if ((draft.slots || []).some((s) => s.blob) || draft.bgBlob || draft.maskBlob) return true;
+    const s = draft.state || {};
+    const d = defaults();
+    return !!(s.collage || (s.motif && s.motif !== d.motif) || (s.fx && s.fx.id) || (s.fx2 && s.fx2.id) || (s.scan && s.scan.on)
+      || (s.layers && s.layers.length) || (s.adjust && s.adjust.look) || (s.paper && s.paper !== d.paper)
+      || (s.note && (s.note.title || s.note.place || s.note.mood)));
   }
 
   /* ---------- пока палец на ползунке, панель прячется, а карточка становится крупнее ---------- */
@@ -1747,6 +1775,8 @@
   let adjSub = 'light';
   /* свои шаблоны цвета лежат на устройстве */
   let myLooks = [];
+  /* раздел шаблонов цвета: недавние, все, плёнка, свои… */
+  let lookCat = 'all';
   const lookById = (id) => Render.LOOKS.find((l) => l.id === id) || myLooks.find((l) => l.id === id) || null;
   /* шаблон при силе mix: числа умножаются, цвета тонировки остаются */
   function lookAdjust(look, mix) {
@@ -1793,13 +1823,31 @@
           del.onclick = (e) => { e.stopPropagation(); deleteLook(look); };
           b.append(del);
         }
-        b.onclick = () => setLook(look.id, look.id === state.adjust.look ? state.adjust.mix ?? 1 : 1);
+        b.onclick = () => { remember('look', look.id); setLook(look.id, look.id === state.adjust.look ? state.adjust.mix ?? 1 : 1); };
         grid.append(b);
         /* миниатюры по одной за кадр, на своём фото */
         setTimeout(() => drawLookThumb(c, look.id ? lookAdjust(look, 1) : null), 25 * i);
       });
     }
-    grid.querySelectorAll('.thumb').forEach((b) => b.classList.toggle('on', b.dataset.fx === (a.look || '')));
+    /* разделы шаблонов: «Без шаблона» видно в любом */
+    const cats = $('lookCats');
+    cats.replaceChildren();
+    const rec = recentOf('look').filter((id) => lookById(id));
+    if (lookCat === 'recent' && !rec.length) lookCat = 'all';
+    if (lookCat === 'mine' && !myLooks.length) lookCat = 'all';
+    const pickCat = (id) => () => { lookCat = id; document.querySelector('.panels').scrollTop = 0; syncColor(); };
+    if (rec.length) chip(cats, t('Недавние'), lookCat === 'recent', pickCat('recent'));
+    chip(cats, t('Все'), lookCat === 'all', pickCat('all'));
+    Render.LOOK_CATS.forEach(([id, name]) => chip(cats, t(name), lookCat === id, pickCat(id)));
+    if (myLooks.length) chip(cats, t('Мои'), lookCat === 'mine', pickCat('mine'));
+    grid.querySelectorAll('.thumb').forEach((b) => {
+      const id = b.dataset.fx;
+      const look = id && lookById(id);
+      const r = rec.indexOf(id);
+      b.hidden = !!look && (lookCat === 'recent' ? r < 0 : lookCat === 'mine' ? !look.mine : lookCat !== 'all' && (look.mine || look.cat !== lookCat));
+      b.style.order = lookCat === 'recent' && look ? String(r + 1) : '';
+      b.classList.toggle('on', id === (a.look || ''));
+    });
     keepInView(grid);
     $('lookMixField').hidden = !a.look || !lookById(a.look);
     $('lookMix').value = a.mix ?? 1;
@@ -2110,7 +2158,7 @@
   function offerStyles() {
     if (stylesOffered || !myStyles.length) return;
     stylesOffered = true;
-    toast(t('Применить свой стиль к этому фото?'), { label: t('Мои стили'), run: () => setMore(true) });
+    toast(t('Применить свой стиль к этому фото?'), { label: t('Мои стили'), run: () => openTool('styles') });
   }
 
   /* ---------- недавние, мои стили, начать заново ---------- */
@@ -3790,6 +3838,12 @@
     syncScan();
     syncGrab();
     update();
+    showScanTools();
+  }
+  /* в развёрнутой панели наборы стоят сеткой: после выбора показываем настройки под ней */
+  function showScanTools() {
+    if (!document.querySelector('.app').classList.contains('dock-full')) return;
+    requestAnimationFrame(() => $('scanTools').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   /* Кубик: случайное сочетание деталей. Свои рамки, значки и тексты не трогаем. */
@@ -4269,7 +4323,21 @@
     $('scanFind').onclick = () => findThings('scanFind', (boxes) => { unselect(); setScan({ boxes }); });
     $('scanFont').onchange = (e) => setScan({ font: e.target.value });
     $('scanDossierHome').onclick = () => setScan({ dossier: { ...state.scan.dossier, x: null, y: null } });
-    $('scanMineDelete').onclick = () => deleteUserPreset(state.scan.preset);
+    /* удаление набора в два нажатия, как у влогов: первое спрашивает */
+    $('scanMineDelete').onclick = (e) => {
+      const btn = e.currentTarget;
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = '1';
+        btn.textContent = t('Точно удалить?');
+        btn.classList.add('danger');
+        setTimeout(() => { delete btn.dataset.armed; btn.textContent = t('Удалить мой набор'); btn.classList.remove('danger'); }, 3000);
+        return;
+      }
+      delete btn.dataset.armed;
+      btn.textContent = t('Удалить мой набор');
+      btn.classList.remove('danger');
+      deleteUserPreset(state.scan.preset);
+    };
     $('scanToVideo').onclick = () => {
       setOut('video');
       openTool('motion');
@@ -5869,9 +5937,11 @@
       if (how !== 'cancelled') addToFeed();
       status.textContent = how === 'shared' ? t('Готово. Если в меню выбрано «Сохранить изображение», карточка уже в «Фото».') : how === 'cancelled' ? '' : t('Файл сохранён в загрузки.');
     } catch {
-      status.textContent = t('Этот браузер не умеет записывать видео. Сохрани карточку как картинку.');
+      status.textContent = t(label === 'video' ? 'Этот браузер не умеет записывать видео. Сохрани карточку как картинку.' : 'Не получилось сохранить карточку.');
     }
     exportButtons(false);
+    /* сохраняли без окна: итог во всплывашке, оттуда же видно ленту */
+    if (!$('exportSheet').open && status.textContent) toast(status.textContent, { label: t('Как будет в ленте'), run: openFeed });
   }
 
   async function shareCard() {
@@ -5994,7 +6064,7 @@
       /* в режиме «Видео» сохраняется ролик, в режиме «Фото» картинка */
       const slidesN = carouselN();
       const video = state.out === 'video' && slidesN < 2;
-      $('exportTitle').textContent = t(video ? 'Сохранить ролик' : 'Куда отправить карточку');
+      $('exportTitle').textContent = t(video ? 'Сохранить ролик' : 'Сохранить или поделиться');
       $('saveVideo').hidden = !video || !Camera.videoMime();
       $('saveVideo').textContent = t(phoneSave() ? 'Сохранить ролик в «Фото»' : 'Сохранить ролик');
       ['saveCard', 'shareCard'].forEach((id) => { if (video) $(id).hidden = true; });
@@ -6008,6 +6078,11 @@
         $('saveAll').hidden = true;
         $('shareAll').hidden = true;
         $('saveVideo').hidden = true;
+      }
+      /* выбирать не из чего (одна карточка, поделиться браузер не умеет): сохраняем сразу, без окна */
+      if (!video && slidesN < 2 && $('shareCard').hidden && $('saveAll').hidden) {
+        $('saveCard').click();
+        return;
       }
       $('exportSheet').showModal();
     };
@@ -6128,8 +6203,8 @@
     { id: 'color', name: 'Цвет', tabs: [['color', 'Цвет']] },
     { id: 'fx', name: 'Эффекты', tabs: [['fx', 'Эффекты'], ['film', 'Блёстки и плёнка'], ['motif', 'Фигуры']] },
     { id: 'layout', name: 'Макет', tabs: [['collage', 'Коллаж'], ['paper', 'Бумага'], ['format', 'Размер']] },
-    { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок']] },
-    { id: 'video', name: 'Видео', tabs: [['motion', 'Видео']] },
+    { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок'], ['styles', 'Мои стили']] },
+    { id: 'video', name: 'Ролик', tabs: [['motion', 'Ролик']] },
   ];
   const lastTab = {};
   const secOf = (id) => SECTIONS.find((x) => x.tabs.some(([tb]) => tb === id));
@@ -6148,6 +6223,14 @@
       setTab(id);
       showHint(id);
     }));
+    /* открытая вкладка видна целиком, даже если ряд не помещается */
+    const on = box.querySelector('.on');
+    if (on) requestAnimationFrame(() => {
+      const b = box.getBoundingClientRect();
+      const r = on.getBoundingClientRect();
+      if (r.right > b.right) box.scrollLeft += r.right - b.right + 8;
+      else if (r.left < b.left) box.scrollLeft -= b.left - r.left + 8;
+    });
   }
 
   /* ---------- поиск функций: пишешь, что нужно, и сразу попадаешь в нужное место ---------- */
@@ -6189,12 +6272,12 @@
     ['Фирменные цвета', 'цвета бренд палитра brand colors', '#brand', 'brandColors'],
     ['План ленты', 'профиль сетка лента инстаграм feed grid', '#feed', null],
     ['Безопасные зоны', 'сторис reels tiktok кнопки обрезка safe zones', '#more', 'zoneSeg'],
-    ['Мои стили', 'стиль сохранить оформление шаблон styles', '#more', 'styleGrid'],
-    ['Новый снимок', 'новое фото камера new photo', '#more', 'retake'],
-    ['Начать заново', 'сбросить очистить reset', '#more', 'resetCard'],
+    ['Мои стили', 'стиль сохранить оформление шаблон styles', 'styles', 'styleGrid'],
+    ['Другое фото, то же оформление', 'новый снимок новое фото камера new photo', '#more', 'retake'],
+    ['Сбросить оформление', 'начать заново сбросить очистить reset', '#more', 'resetCard'],
     ['Язык', 'english русский language', '#more', 'langSeg'],
     ['Тема', 'светлая тёмная темная оформление light dark theme', '#more', 'themeSeg'],
-    ['Режим видео', 'ролик видео анимация движение video', '#video', 'outSeg'],
+    ['Режим «Ролик»', 'ролик видео анимация движение video', '#video', 'outSeg'],
     ['Музыка', 'трек песня звук music sound', 'motion', 'musicChips'],
     ['Длина ролика', 'секунды время длительность duration', 'motion', 'motDur'],
     ['Шторка «до / после» в ролике', 'до после сравнение before after', 'motion', 'motWipe'],
@@ -6203,7 +6286,7 @@
     ['Сохранить', 'экспорт скачать сохранить поделиться save export share', '#save', null],
     ['Клавиши', 'горячие клавиши shortcuts keys', '#keys', null],
   ];
-  const WHERE = { '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Сверху', '#save': 'Сохранить' };
+  const WHERE = { '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
   const placeOf = (where) => {
     if (WHERE[where]) return t(WHERE[where]);
     const sec = secOf(where);
@@ -6333,6 +6416,7 @@
     if (tab === 'layers') syncLayerTools();
     if (tab === 'motif') syncMotifs();
     if (tab === 'collage') syncCollages();
+    if (tab === 'styles') syncStyles();
     if (tab === 'color') {
       /* миниатюрам шаблонов нужны все таблицы: подгружаем их, когда вкладку открыли */
       Render.LOOKS.forEach((l) => { if (l.adjust.lut) Render.loadLut(l.adjust.lut); });
@@ -6522,7 +6606,7 @@
     resetHistory();
 
     const draft = await Store.get('draft');
-    if (draft && draft.slots) {
+    if (draft && draft.slots && draftWorthKeeping(draft)) {
       if (phase === 'shoot') showResume(draft);
     }
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);

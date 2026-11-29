@@ -1192,44 +1192,46 @@
   }
 
   /* Готовые шаблоны цвета. adjust: значения ползунков при силе 100%. */
+  /* разделы шаблонов цвета; свои шаблоны идут в «Мои» */
+  const LOOK_CATS = [['retro', 'Плёнка и ч/б'], ['mood', 'Настроение'], ['glow', 'Свечение и резкость'], ['polarr', 'Polarr']];
   const LOOKS = [
-    { id: 'film', name: 'Плёнка', adjust: { c: -8, f: 30, w: 8, t: 4, s: -12, tsC: '#2a6b6b', tsA: 30, thC: '#ffcf9e', thA: 22, g: 25 } },
-    { id: 'flash', name: 'Вспышка', adjust: { fl: 70, s: -6, w: -4, v: 10, g: 18 } },
-    { id: 'warm', name: 'Тёплый вечер', adjust: { w: 30, t: 6, s: 10, hl: -20, thC: '#ffb36b', thA: 28, v: 18 } },
-    { id: 'cold', name: 'Холодное утро', adjust: { w: -28, t: -4, b: 6, s: -15, f: 12, tsC: '#3a5f9e', tsA: 28 } },
-    { id: 'bw', name: 'Ч/б с зерном', adjust: { s: -100, c: 18, g: 40, v: 15 } },
-    { id: 'faded', name: 'Выцветший', adjust: { f: 55, c: -18, s: -25, w: 6, hl: -10 } },
-    { id: 'teal', name: 'Бирюза и персик', adjust: { c: 10, s: 5, tsC: '#16756f', tsA: 45, thC: '#ffb58a', thA: 32 } },
-    { id: 'pink', name: 'Розовая дымка', adjust: { t: 18, w: 8, f: 25, hl: -15, s: -5, thC: '#ffb3d1', thA: 28 } },
-    { id: 'greenFilm', name: 'Зелёная плёнка', adjust: { t: -14, w: -4, f: 28, s: -10, tsC: '#1d4a2f', tsA: 35, g: 30 } },
-    { id: 'noir', name: 'Нуар', adjust: { s: -100, c: 40, b: -8, sh: -20, v: 40, k: 30 } },
-    { id: 'dream', name: 'Мечта', adjust: { b: 8, c: -12, f: 20, k: -40, hl: -10, thC: '#ffe0f0', thA: 20, s: -8 } },
+    { id: 'film', cat: 'retro', name: 'Плёнка', adjust: { c: -8, f: 30, w: 8, t: 4, s: -12, tsC: '#2a6b6b', tsA: 30, thC: '#ffcf9e', thA: 22, g: 25 } },
+    { id: 'flash', cat: 'retro', name: 'Вспышка', adjust: { fl: 70, s: -6, w: -4, v: 10, g: 18 } },
+    { id: 'warm', cat: 'mood', name: 'Тёплый вечер', adjust: { w: 30, t: 6, s: 10, hl: -20, thC: '#ffb36b', thA: 28, v: 18 } },
+    { id: 'cold', cat: 'mood', name: 'Холодное утро', adjust: { w: -28, t: -4, b: 6, s: -15, f: 12, tsC: '#3a5f9e', tsA: 28 } },
+    { id: 'bw', cat: 'retro', name: 'Ч/б с зерном', adjust: { s: -100, c: 18, g: 40, v: 15 } },
+    { id: 'faded', cat: 'retro', name: 'Выцветший', adjust: { f: 55, c: -18, s: -25, w: 6, hl: -10 } },
+    { id: 'teal', cat: 'mood', name: 'Бирюза и персик', adjust: { c: 10, s: 5, tsC: '#16756f', tsA: 45, thC: '#ffb58a', thA: 32 } },
+    { id: 'pink', cat: 'mood', name: 'Розовая дымка', adjust: { t: 18, w: 8, f: 25, hl: -15, s: -5, thC: '#ffb3d1', thA: 28 } },
+    { id: 'greenFilm', cat: 'retro', name: 'Зелёная плёнка', adjust: { t: -14, w: -4, f: 28, s: -10, tsC: '#1d4a2f', tsA: 35, g: 30 } },
+    { id: 'noir', cat: 'retro', name: 'Нуар', adjust: { s: -100, c: 40, b: -8, sh: -20, v: 40, k: 30 } },
+    { id: 'dream', cat: 'mood', name: 'Мечта', adjust: { b: 8, c: -12, f: 20, k: -40, hl: -10, thC: '#ffe0f0', thA: 20, s: -8 } },
     /* по экшенам Фотошопа: Glow — Soft Lens Focus (Studio 2am), darkshadow-natura #1 и #2, diamond sharpen 2 */
-    { id: 'glowNoise', name: 'Мягкое свечение', adjust: { gl: 100, glR: 40, glN: 7 } },
-    { id: 'glowClean', name: 'Свечение чистое', adjust: { gl: 100, glR: 40 } },
-    { id: 'glowSoft', name: 'Свечение слабее', adjust: { gl: 100, glR: 0 } },
-    { id: 'natura1', name: 'Тёмная природа 1', adjust: { cl: 61, ca: 1, k: 24, kR: 8 } },
-    { id: 'diamond', name: 'Алмазная резкость', adjust: { k: 90, kR: 6, kT: 6 } },
-    { id: 'natura2', name: 'Тёмная природа 2', adjust: { g: 8, ca: 1, stC: '#e1d3b3', stA: 15, k: 30, kR: 8 } },
+    { id: 'glowNoise', cat: 'glow', name: 'Свечение с зерном', adjust: { gl: 100, glR: 40, glN: 7 } },
+    { id: 'glowClean', cat: 'glow', name: 'Широкое свечение', adjust: { gl: 100, glR: 40 } },
+    { id: 'glowSoft', cat: 'glow', name: 'Узкое свечение', adjust: { gl: 100, glR: 0 } },
+    { id: 'natura1', cat: 'glow', name: 'Тёмная природа 1', adjust: { cl: 61, ca: 1, k: 24, kR: 8 } },
+    { id: 'diamond', cat: 'glow', name: 'Алмазная резкость', adjust: { k: 90, kR: 6, kT: 6 } },
+    { id: 'natura2', cat: 'glow', name: 'Тёмная природа 2', adjust: { g: 8, ca: 1, stC: '#e1d3b3', stA: 15, k: 30, kR: 8 } },
     /* по фильтрам Polarr: цвет из таблицы js/luts.js, свечение, засветка, блёстки и виньетка движком */
-    { id: 'pAngelic', name: 'Blue angelic', adjust: { lut: 'angelic', lutA: 100, c: 22, sh: -30, tsC: '#2a4fa0', tsA: 55, thC: '#ffe2bd', thA: 45, s: 12 } },
-    { id: 'pBlueBlue', name: 'BlueBlue', adjust: { lut: 'blueblue', lutA: 100, spA: 55 } },
-    { id: 'pAccendio', name: 'Accendio', adjust: { lut: 'accendio', lutA: 100, g: 30, v: 22, k: -15 } },
-    { id: 'pSweetheart', name: 'Sweetheart', adjust: { lut: 'sweetheart', lutA: 100, lkA: 80, lkC: '#ff9a2e', lkS: 'right', g: 25 } },
-    { id: 'p1994', name: '1994 memories', adjust: { lut: 'memories1994', lutA: 100, gl: 45, glR: 70, v: 28, g: 15 } },
-    { id: 'pSoftReflection', name: 'Soft reflection', adjust: { lut: 'softReflection', lutA: 100, gl: 18, glR: 50 } },
-    { id: 'pNightfall', name: 'Nightfall', adjust: { lut: 'nightfall', lutA: 100, v: 18 } },
-    { id: 'pLixie', name: 'Lixie dust', adjust: { lut: 'lixie', lutA: 100, k: -30 } },
-    { id: 'pAika', name: 'Aika', adjust: { lut: 'aika', lutA: 100, k: -30, spA: 35 } },
-    { id: 'pOceanGlow', name: 'Ocean glow', adjust: { lut: 'oceanGlow', lutA: 100, c: 22, sh: -28, gl: 60, glR: 35, v: 22, s: 10 } },
-    { id: 'pCinematic', name: 'Cinematic night', adjust: { lut: 'cinematicNight', lutA: 100 } },
-    { id: 'pNightDriving', name: 'Night driving', adjust: { lut: 'nightDriving', lutA: 100 } },
-    { id: 'pScifi', name: 'Sci-fi', adjust: { lut: 'scifi', lutA: 100 } },
-    { id: 'pGreenToBlue', name: 'Green water to blue', adjust: { lut: 'greenToBlue', lutA: 100, cl: 30, k: 20, kR: 8 } },
-    { id: 'pWarmDigicam', name: 'Warm digicam', adjust: { lut: 'warmDigicam', lutA: 100 } },
+    { id: 'pAngelic', cat: 'polarr', name: 'Blue angelic', adjust: { lut: 'angelic', lutA: 100, c: 22, sh: -30, tsC: '#2a4fa0', tsA: 55, thC: '#ffe2bd', thA: 45, s: 12 } },
+    { id: 'pBlueBlue', cat: 'polarr', name: 'BlueBlue', adjust: { lut: 'blueblue', lutA: 100, spA: 55 } },
+    { id: 'pAccendio', cat: 'polarr', name: 'Accendio', adjust: { lut: 'accendio', lutA: 100, g: 30, v: 22, k: -15 } },
+    { id: 'pSweetheart', cat: 'polarr', name: 'Sweetheart', adjust: { lut: 'sweetheart', lutA: 100, lkA: 80, lkC: '#ff9a2e', lkS: 'right', g: 25 } },
+    { id: 'p1994', cat: 'polarr', name: '1994 memories', adjust: { lut: 'memories1994', lutA: 100, gl: 45, glR: 70, v: 28, g: 15 } },
+    { id: 'pSoftReflection', cat: 'polarr', name: 'Soft reflection', adjust: { lut: 'softReflection', lutA: 100, gl: 18, glR: 50 } },
+    { id: 'pNightfall', cat: 'polarr', name: 'Nightfall', adjust: { lut: 'nightfall', lutA: 100, v: 18 } },
+    { id: 'pLixie', cat: 'polarr', name: 'Lixie dust', adjust: { lut: 'lixie', lutA: 100, k: -30 } },
+    { id: 'pAika', cat: 'polarr', name: 'Aika', adjust: { lut: 'aika', lutA: 100, k: -30, spA: 35 } },
+    { id: 'pOceanGlow', cat: 'polarr', name: 'Ocean glow', adjust: { lut: 'oceanGlow', lutA: 100, c: 22, sh: -28, gl: 60, glR: 35, v: 22, s: 10 } },
+    { id: 'pCinematic', cat: 'polarr', name: 'Cinematic night', adjust: { lut: 'cinematicNight', lutA: 100 } },
+    { id: 'pNightDriving', cat: 'polarr', name: 'Night driving', adjust: { lut: 'nightDriving', lutA: 100 } },
+    { id: 'pScifi', cat: 'polarr', name: 'Sci-fi', adjust: { lut: 'scifi', lutA: 100 } },
+    { id: 'pGreenToBlue', cat: 'polarr', name: 'Green water to blue', adjust: { lut: 'greenToBlue', lutA: 100, cl: 30, k: 20, kR: 8 } },
+    { id: 'pWarmDigicam', cat: 'polarr', name: 'Warm digicam', adjust: { lut: 'warmDigicam', lutA: 100 } },
     /* у этих двух на странице Polarr нет картинки «до»: собраны настройками по виду готового фото */
-    { id: 'pOcean', name: 'Ocean', adjust: { f: 35, s: -25, c: -10, w: 6, t: -4, hl: -15, b: 4, tsC: '#3a6b78', tsA: 25 } },
-    { id: 'pVxlvxtk', name: 'Vxlvxtkisses', adjust: { b: 22, c: -6, f: 15, s: -5, gl: 50, glR: 30, thC: '#ffc8dc', thA: 55, tsC: '#7a68b8', tsA: 45, ca: 4, k: -15 } },
+    { id: 'pOcean', cat: 'polarr', name: 'Ocean', adjust: { f: 35, s: -25, c: -10, w: 6, t: -4, hl: -15, b: 4, tsC: '#3a6b78', tsA: 25 } },
+    { id: 'pVxlvxtk', cat: 'polarr', name: 'Vxlvxtkisses', adjust: { b: 22, c: -6, f: 15, s: -5, gl: 50, glR: 30, thC: '#ffc8dc', thA: 55, tsC: '#7a68b8', tsA: 45, ca: 4, k: -15 } },
   ];
 
   let grainTile = null;
@@ -2798,7 +2800,7 @@
   }
 
   window.Render = {
-    RATIOS, PAPERS, FONTS, VECTORS, DOODLES, inkHit, CARDS, drawMusicPlayer, STICKER_FX, LOOKS, applyAdjust, loadLut, registerLut,
+    RATIOS, PAPERS, FONTS, VECTORS, DOODLES, inkHit, CARDS, drawMusicPlayer, STICKER_FX, LOOKS, LOOK_CATS, applyAdjust, loadLut, registerLut,
     onLut: (fn) => { lutListener = fn; }, layerThumb, drawLayers, drawVector, canvas, layout, slotFrame, coverGeom, fxRect, paintPaper, renderCard, sampleScene, luminance, drawCover, layerBox,
     clearMasks: () => maskCache.clear(),
     /* время для мерцания блёсток в видео; null — неподвижная картинка */
