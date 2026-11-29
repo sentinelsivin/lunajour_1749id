@@ -1775,6 +1775,8 @@
   let adjSub = 'light';
   /* свои шаблоны цвета лежат на устройстве */
   let myLooks = [];
+  /* свои шаблоны видит и влог: он берёт их отсюда при каждом обращении */
+  Render.userLooks = () => myLooks;
   /* раздел шаблонов цвета: недавние, все, плёнка, свои… */
   let lookCat = 'all';
   const lookById = (id) => Render.LOOKS.find((l) => l.id === id) || myLooks.find((l) => l.id === id) || null;

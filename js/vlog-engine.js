@@ -154,6 +154,34 @@ window.VlogEngine = (function () {
     return m;
   }
 
+  /* Картинка для ленты с нужного места видео: после «Разрезать» у каждой части своя.
+     Помним в памяти; видео открываем по одному, чтобы телефон не тратил память на десяток плееров. */
+  const frameThumbs = new Map();
+  let thumbQueue = Promise.resolve();
+  function frameThumb(id, ms) {
+    const key = `${id}@${Math.round(ms / 100)}`;
+    if (frameThumbs.has(key)) return frameThumbs.get(key);
+    const job = thumbQueue.then(async () => {
+      const blob = await blobOf(id);
+      if (!blob) return '';
+      const el = videoEl(blob);
+      el.muted = true;
+      try {
+        await once(el, 'loadeddata', 8000);
+        el.currentTime = Math.max(0, ms / 1000);
+        await once(el, 'seeked', 5000).catch(() => {});
+        return el.videoWidth ? thumbOf(el, el.videoWidth, el.videoHeight) : '';
+      } catch { return ''; } finally {
+        URL.revokeObjectURL(el.src);
+        el.removeAttribute('src');
+        el.load();
+      }
+    });
+    thumbQueue = job.catch(() => '');
+    frameThumbs.set(key, job);
+    return job;
+  }
+
   /* ещё раз положить файл в базу (в прошлый раз не хватило места); true — получилось */
   async function persist(id) {
     const b = blobs.get(id);
@@ -221,7 +249,8 @@ window.VlogEngine = (function () {
 
   /* ---------- кадр ---------- */
   const FX_BASE = { id: '', color: '', text: '', font: '', style: '', amount: 1, seed: 1, boxes: [], mask: 'all', brush: [], brushSize: 1, live: true };
-  const looks = () => Render.LOOKS;
+  /* встроенные шаблоны цвета и свои из редактора */
+  const looks = () => [...Render.LOOKS, ...(Render.userLooks ? Render.userLooks() : [])];
   const lookOf = (id) => (id ? looks().find((l) => l.id === id) : null);
   /* два буфера: на стыке с переходом нужны оба кадра сразу */
   const bufs = [null, null];
@@ -1104,7 +1133,7 @@ window.VlogEngine = (function () {
   }
 
   return {
-    importFile, forget, persist, cleanChain, inMemory, blobOf, muteSpeakers, voiceBuffer, drawFrame, preloadLooks, steer, play, pause, seek, record, canRecord,
+    importFile, frameThumb, forget, persist, cleanChain, inMemory, blobOf, muteSpeakers, voiceBuffer, drawFrame, preloadLooks, steer, play, pause, seek, record, canRecord,
     /* для быстрой записи (js/vlog-fast.js) */
     preload, prepareFrame, frameNeeds, seekClip, setFrame, setExporting, musicBuffer, musicInfo, beatTimes, WAVE_RATE, edgeMs, DUCK_TO, DUCK_RMS, DUCK_HOLD,
     audio, looks, lookOf, TRANSITIONS, ANIMS, FITS, MOVES, ZOOM_MAX, framing, visible, overlayBox, assets,

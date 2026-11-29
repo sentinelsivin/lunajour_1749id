@@ -958,6 +958,8 @@ details.fine > .slider { margin-top: 12px; }
 .out-bar .seg { border: 0; border-radius: 999px; }
 .out-bar .seg button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 999px; font-size: 13px; }
 .out-bar .seg button.on { background: var(--accent, #3171c6); color: #fff; }
+/* выбранное качество ролика видно сразу */
+#vlogQuality button.on { background: var(--accent, #3171c6); color: #fff; }
 #playBtn { width: 36px; height: 32px; border: 0; border-radius: 999px; background: none; color: var(--bone); font-size: 13px; }
 #playBtn.primary { color: var(--accent-light); }
 #playBtn[hidden] { display: none; }
@@ -1130,6 +1132,7 @@ button.vlog-title svg { flex: none; opacity: .6; }
   background: rgba(0, 0, 0, .6); color: #fff;
   font: 10.5px var(--mono); white-space: nowrap; pointer-events: none;
 }
+.vlog-clip.sel .vlog-clip-tag { left: 22px; }
 .vlog-clip.sel { z-index: 1; overflow: visible; outline: 2px solid var(--bone); outline-offset: -2px; touch-action: none; }
 .vlog-clip.drag { z-index: 3; opacity: .85; box-shadow: 0 8px 22px rgb(var(--shadow) / .6); transition: none; }
 .vlog-clip.drop { box-shadow: inset 4px 0 0 var(--accent-light); }
@@ -1168,11 +1171,14 @@ button.vlog-title svg { flex: none; opacity: .6; }
   scrollbar-width: none;
 }
 .vlog-tools::-webkit-scrollbar { display: none; }
-/* панель шире экрана: тающий край подсказывает, что там есть ещё кнопки */
-.vlog-tools.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
-.vlog-tools.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
-.vlog-tools.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+/* панель шире экрана: край тает, но не до конца — следующую кнопку видно, значит есть ещё */
+.vlog-tools.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgb(0 0 0 / .3)); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgb(0 0 0 / .3)); }
+.vlog-tools.more-l { -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / .3), #000 36px); mask-image: linear-gradient(90deg, rgb(0 0 0 / .3), #000 36px); }
+.vlog-tools.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / .3), #000 36px, #000 calc(100% - 36px), rgb(0 0 0 / .3)); mask-image: linear-gradient(90deg, rgb(0 0 0 / .3), #000 36px, #000 calc(100% - 36px), rgb(0 0 0 / .3)); }
 .vlog-tools button.idle { opacity: .45; }
+/* действия, которые срабатывают сразу (без пауз, стоп-кадр, реверс), отделены от кнопок с настройками */
+.vlog-tools button.act-first { margin-left: 6px; box-shadow: -4px 0 0 -3px var(--hairline); }
+.vlog-tools button.act svg { color: var(--accent-light); }
 /* вкладки группы над настройками: Карточка / Макет / Фигура, Цвет / Эффект / Сканер */
 .vlog-group-tabs { margin-bottom: 4px; }
 .vlog-group-tabs button { flex: 1; }
@@ -1368,4 +1374,10 @@ button.vlog-title svg { flex: none; opacity: .6; }
   #vlogBack { font-size: 0; min-width: 36px; }
   #vlogBack::before { content: '‹'; font-size: 20px; line-height: 1; }
   .vlog-title { font-size: 19px; }
+}
+
+/* На телефоне сетки превью идут полосой: у шторок влога свой размер плитки, иначе часть плиток выходит крупнее */
+@media (max-width: 860px) {
+  .vlog-presets, .vlog-shapes { grid-template-columns: none; grid-auto-columns: 64px; }
+  .vlog-looks:not(.vlog-auto-styles) { grid-template-columns: none; grid-auto-columns: 72px; }
 }
