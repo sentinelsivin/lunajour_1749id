@@ -1527,7 +1527,6 @@ window.I18n = (function () {
     'Стыки встали на такт': 'Cuts moved to the beat',
     'Стыки уже стоят на такте.': 'Cuts are already on the beat.',
     'Плавно появляться': 'Fade in',
-    'Скопировать оформление': 'Copy design',
     'Оформление скопировано: выбери другой клип и нажми «Вставить».': 'Design copied: pick another clip and press Paste.',
     'Оформление вставлено.': 'Design pasted.',
     'Эффект на время': 'Timed effect',
@@ -1647,7 +1646,6 @@ window.I18n = (function () {
     'Остальные без подписи.': 'The rest have no caption.',
     'Мой день': 'My day',
     'Поездка': 'Trip',
-    'Что я ела': 'What I ate',
     'Распаковка': 'Unboxing',
     'Неделя': 'Week',
     'Счёт': 'Countdown',
@@ -1708,6 +1706,17 @@ window.I18n = (function () {
     'Твоя любимая песня': 'Your favorite song',
     'Сначала добавь клипы и фото.': 'Add clips and photos first.',
     'Кадр 0:00.0': 'Frame 0:00.0',
+    /* влог: отмена во всплывашках, порядок клипов */
+    'Скопировать стиль клипа': 'Copy clip style',
+    'Стиль клипа скопирован: выбери другой клип и нажми «Вставить».': 'Clip style copied: pick another clip and tap “Paste”.',
+    'Удалено.': 'Deleted.',
+    'Клип идёт задом наперёд.': 'The clip now plays backwards.',
+    'Клип удалён. Вместе с ним убрано наложений': 'Clip deleted. Overlays removed with it',
+    'Клип удалён.': 'Clip deleted.',
+    'Голос не сохранился: в браузере кончилось место. Освободи место в «Память на устройстве» или сохрани влог файлом и удали старые.': 'The voice was not saved: the browser is out of space. Free some in “Storage on device” or save vlogs to files and delete old ones.',
+    'Другой стык: нажми на квадратик между клипами на ленте.': 'Another join: tap the square between clips on the timeline.',
+    'Порядок клипов': 'Clip order',
+    'Еда за день': 'Food of the day',
   };
 
   const KEY = 'lunajour-lang';

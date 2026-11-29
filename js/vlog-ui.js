@@ -67,11 +67,22 @@ window.Vlog = (function () {
 
 
   let toastTimer = 0;
-  function toast(text, ms = 3500) {
+  /* undoable: в сообщении кнопка «Отменить», которая сразу откатывает последнее действие */
+  function toast(text, ms = 3500, undoable = false) {
     const el = $('toast');
     el.textContent = text;
-    /* место сообщения могла сдвинуть карточка: во влоге оно всегда сверху */
-    el.style.top = '';
+    if (undoable) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t('Отменить');
+      b.onclick = () => { el.hidden = true; undo(false); };
+      el.append(b);
+      ms = Math.max(ms, 8000);
+    }
+    /* во влоге сообщение встаёт на просмотр, а не на шапку с названием и отменой */
+    const stage = $('vlogStage');
+    const top = stage && !$('vlog').hidden ? Math.round(stage.getBoundingClientRect().top + 8) : 0;
+    el.style.top = top ? `${top}px` : '';
     el.style.bottom = '';
     el.hidden = false;
     clearTimeout(toastTimer);
@@ -349,7 +360,15 @@ window.Vlog = (function () {
       el.className = `vlog-clip${i === sel && !multiOn() ? ' sel' : ''}${multi.has(c.id) ? ' multi' : ''}`;
       el.dataset.i = i;
       el.style.width = `${Math.max(4, (Timeline.len(c) * pps) / 1000)}px`;
+      el.dataset.cid = c.id;
       if (m.thumb) el.style.backgroundImage = `url("${m.thumb}")`;
+      /* часть видео начинается не с начала файла: картинка с её первого кадра, иначе половинки после разреза не различить */
+      if (c.kind === 'video' && c.in > 300 && Engine.frameThumb) {
+        Engine.frameThumb(c.media, c.in + 100).then((url) => {
+          const live = url && document.querySelector(`#vlogClips [data-cid="${c.id}"]`);
+          if (live) live.style.backgroundImage = `url("${url}")`;
+        });
+      }
       const tag = document.createElement('span');
       tag.className = 'vlog-clip-tag';
       const bits = [`${(Timeline.len(c) / 1000).toFixed(1)} ${t('с')}`];
@@ -1269,10 +1288,24 @@ window.Vlog = (function () {
     /* похожие настройки собраны в группы: одна кнопка, внутри шторки вкладки */
     const open = (g) => GROUPS[g].includes(sheet) || (desktop() && !sheet && g === 'g-fx');
     nav.append(toolBtn('back', 'Все клипы'), toolBtn('split', 'Разрезать'), toolBtn('frame', 'Кадр', sheet === 'frame'), toolBtn('g-dress', 'Оформление', open('g-dress')), toolBtn('g-fx', 'Эффекты', open('g-fx')));
-    if (c.kind === 'video') nav.append(toolBtn('speed', 'Скорость', sheet === 'speed'), toolBtn('vol', 'Звук', sheet === 'vol'), toolBtn('pauses', 'Без пауз'), toolBtn('freeze', 'Стоп-кадр'), toolBtn('reverse', 'Реверс'));
-    else nav.append(toolBtn('dur', 'Длина', sheet === 'dur'));
+    if (c.kind === 'video') {
+      nav.append(toolBtn('speed', 'Скорость', sheet === 'speed'), toolBtn('vol', 'Звук', sheet === 'vol'));
+      /* эти три срабатывают сразу, без шторки: стоят отдельной группой */
+      const acts = [toolBtn('pauses', 'Без пауз'), toolBtn('freeze', 'Стоп-кадр'), toolBtn('reverse', 'Реверс')];
+      acts.forEach((b, k) => { b.classList.add('act'); if (!k) b.classList.add('act-first'); });
+      nav.append(...acts);
+    } else nav.append(toolBtn('dur', 'Длина', sheet === 'dur'));
     nav.append(toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
-    requestAnimationFrame(fadeTools);
+    requestAnimationFrame(() => { fadeTools(); nudgeTools(); });
+  }
+  /* Первый раз за сеанс полоса клипа шире экрана: чуть сдвигаем её и возвращаем, чтобы было видно, что она листается. */
+  let nudged = false;
+  function nudgeTools() {
+    const nav = $('vlogTools');
+    if (nudged || nav.scrollWidth <= nav.clientWidth + 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    nudged = true;
+    nav.scrollTo({ left: 56, behavior: 'smooth' });
+    setTimeout(() => nav.scrollTo({ left: 0, behavior: 'smooth' }), 650);
   }
 
   /* группы инструментов клипа: какие шторки внутри и какая открывалась последней */
@@ -1288,11 +1321,11 @@ window.Vlog = (function () {
   function styleRow() {
     const c = clip();
     const row = el('div', 'row vlog-style-row');
-    const copy = el('button', 'btn small', t('Скопировать оформление'));
+    const copy = el('button', 'btn small', t('Скопировать стиль клипа'));
     copy.type = 'button';
     copy.onclick = () => {
       styleCopy = JSON.parse(JSON.stringify(Object.fromEntries(STYLE_KEYS.map((k) => [k, c[k]]))));
-      toast(t('Оформление скопировано: выбери другой клип и нажми «Вставить».'));
+      toast(t('Стиль клипа скопирован: выбери другой клип и нажми «Вставить».'));
       syncSheet();
     };
     const paste = el('button', 'btn small', t('Вставить'));
@@ -1332,7 +1365,7 @@ window.Vlog = (function () {
         multi.clear();
         sel = -1;
         const lost = was - p.overlays.length;
-        toast(`${t('Удалено')}: ${clipsText(ids.size)}.${lost ? ` ${t('Вместе с клипом убрано наложений')}: ${lost}.` : ''} ${t('Вернуть — «Отменить».')}`);
+        toast(`${t('Удалено')}: ${clipsText(ids.size)}.${lost ? ` ${t('Вместе с клипом убрано наложений')}: ${lost}.` : ''}`, 3500, true);
         return syncAll();
       }
       commit(() => {
@@ -1352,11 +1385,13 @@ window.Vlog = (function () {
       const st = Timeline.starts(p);
       let best = 0;
       for (let i = 1; i < st.length; i++) if (Math.abs(st[i] - at) < Math.abs(st[best + 1] - at)) best = i - 1;
+      /* встаём на этот стык: на просмотре и на ленте видно, какой переход меняется */
+      seekTo(st[best + 1]);
       return selectJoin(best);
     }
     if (overlay() && (id === 'dup' || id === 'del')) {
       const o = overlay();
-      if (id === 'del') { commit(() => { p.overlays = p.overlays.filter((x) => x.id !== o.id); }); return selectOv(''); }
+      if (id === 'del') { commit(() => { p.overlays = p.overlays.filter((x) => x.id !== o.id); }); toast(t('Удалено.'), 3500, true); return selectOv(''); }
       const copy = JSON.parse(JSON.stringify(o));
       copy.id = Timeline.uid();
       copy.layer.x = Math.min(0.9, copy.layer.x + 0.04);
@@ -1433,7 +1468,7 @@ window.Vlog = (function () {
       const i = sel;
       commit(() => Timeline.keepOnly(p, i, keep));
       select(i);
-      toast(`${t('Паузы вырезаны: клип короче на')} ${((was - left) / 1000 / (c.speed || 1)).toFixed(1)} ${t('с')}, ${clipsText(keep.length)}.`);
+      toast(`${t('Паузы вырезаны: клип короче на')} ${((was - left) / 1000 / (c.speed || 1)).toFixed(1)} ${t('с')}, ${clipsText(keep.length)}.`, 3500, true);
     } finally { busy = false; }
   }
 
@@ -1485,7 +1520,7 @@ window.Vlog = (function () {
       changed();
       select(i + 1);
       seekTo(Timeline.starts(p)[i + 1]);
-      toast(t('Стоп-кадр добавлен на 2 с. Длину можно поменять в «Длина».'));
+      toast(t('Стоп-кадр добавлен на 2 с. Длину можно поменять в «Длина».'), 3500, true);
     } finally { busy = false; }
   }
 
@@ -1511,7 +1546,7 @@ window.Vlog = (function () {
         c.out = Math.max(Timeline.MIN_MS, Math.min(m.dur || was, was));
         c.reversed = !c.reversed;
       });
-      toast(t('Клип идёт задом наперёд. Вернуть — «Отменить».'));
+      toast(t('Клип идёт задом наперёд.'), 3500, true);
     } catch {
       toast(t('Этот браузер не смог развернуть клип. Попробуй в Chrome.'));
     } finally { busy = false; }
@@ -1578,7 +1613,7 @@ window.Vlog = (function () {
     const was = p.overlays.length;
     commit(() => Timeline.remove(p, i));
     const lost = was - p.overlays.length;
-    if (lost) toast(`${t('Вместе с клипом убрано наложений')}: ${lost}. ${t('Вернуть — «Отменить».')}`);
+    toast(lost ? `${t('Клип удалён. Вместе с ним убрано наложений')}: ${lost}.` : t('Клип удалён.'), 3500, true);
     sel = -1;
     syncAll();
   }
@@ -2030,7 +2065,7 @@ window.Vlog = (function () {
     }
     const c = p.clips[join];
     const cur = (c.tr && c.tr.id) || '';
-    body.append(el('p', 'hint', `${t('Стык')} ${join + 1} → ${join + 2}`));
+    body.append(el('p', 'hint', `${t('Стык')} ${join + 1} → ${join + 2}. ${t('Другой стык: нажми на квадратик между клипами на ленте.')}`));
     body.append(chips(Engine.TRANSITIONS.map((x) => [x.id, t(x.name)]), cur, (v) => {
       commit(() => {
         if (v) c.tr = { id: v, dur: (c.tr && c.tr.dur) || Timeline.TR_MS };
@@ -2157,6 +2192,7 @@ window.Vlog = (function () {
     mk.onclick = makeIntro;
     intro.append(mk);
     body.append(group('Заставка', intro), el('p', 'hint', t('Затемнённый кадр обложки с названием влога и датой: первые 2.5 с ролика.')));
+    if (p.clips.length > 1) body.append(group('Порядок клипов', sortByDate()));
   }
 
   /* заставка: кадр обложки, притушенный и размытый, отдельным фото в начале; на нём название и дата */
@@ -2377,7 +2413,11 @@ window.Vlog = (function () {
     syncSheet();
     if (blob.size < 1000) { toast(t('Запись получилась пустой.')); return; }
     const id = Timeline.uid();
-    if (!(await Store.set(`vlog-m-${id}`, blob))) return;
+    /* не легло в память браузера: говорим об этом, а не теряем запись молча */
+    if (!(await Store.set(`vlog-m-${id}`, blob))) {
+      toast(t('Голос не сохранился: в браузере кончилось место. Освободи место в «Память на устройстве» или сохрани влог файлом и удали старые.'), 8000);
+      return;
+    }
     const buf = await Engine.voiceBuffer(id).catch(() => null);
     const dur = Math.round(buf ? buf.duration * 1000 : performance.now() - r.t0);
     let o = null;
@@ -2541,19 +2581,20 @@ window.Vlog = (function () {
     });
     body.append(group('Формат ролика', seg), el('p', 'hint', t('9:16 для Reels, Shorts и TikTok. Как клип ляжет в кадр, настраивается у клипа в «Кадр».')));
     body.append(checkRow('Показать, где кнопки соцсетей', safeOn, (on) => { safeOn = on; try { localStorage.setItem('vlog-safe', on ? '1' : ''); } catch { /* без памяти браузера */ } positionSafe(); }));
-    if (p.clips.length > 1) {
-      const sort = el('button', 'btn small', t('Разложить по дате съёмки'));
-      sort.type = 'button';
-      sort.onclick = () => {
-        const dated = p.clips.filter((c) => p.media[c.media] && p.media[c.media].taken).length;
-        if (!dated) { toast(t('У этих клипов нет даты съёмки.')); return; }
-        commit(() => { p.clips = window.VlogData.byTaken(p.clips, p.media); });
-        sel = -1;
-        syncAll();
-        toast(t('Клипы разложены по времени съёмки. Надписи и озвучка переехали вместе с ними.'));
-      };
-      body.append(sort);
-    }
+  }
+  /* порядок клипов по дате съёмки: живёт в «Собрать», это про порядок, а не про формат */
+  function sortByDate() {
+    const sort = el('button', 'btn small', t('Разложить по дате съёмки'));
+    sort.type = 'button';
+    sort.onclick = () => {
+      const dated = p.clips.filter((c) => p.media[c.media] && p.media[c.media].taken).length;
+      if (!dated) { toast(t('У этих клипов нет даты съёмки.')); return; }
+      commit(() => { p.clips = window.VlogData.byTaken(p.clips, p.media); });
+      sel = -1;
+      syncAll();
+      toast(t('Клипы разложены по времени съёмки. Надписи и озвучка переехали вместе с ними.'), 3500, true);
+    };
+    return sort;
   }
 
   /* карточка на клипе: «как в редакторе» или свой стиль. Оформление копируется в клип,
@@ -2742,9 +2783,16 @@ window.Vlog = (function () {
     });
   }
 
+  /* разделы шаблонов цвета, как в редакторе */
+  let lookCatV = 'all';
   function sheetLook(body, c) {
+    const all = Engine.looks();
+    const mine = all.filter((l) => l.mine);
+    if (lookCatV === 'mine' && !mine.length) lookCatV = 'all';
+    body.append(chips([['all', t('Все')], ...Render.LOOK_CATS.map(([id, name]) => [id, t(name)]), ...(mine.length ? [['mine', t('Мои')]] : [])], lookCatV, (v) => { lookCatV = v; syncSheet(); }));
+    const shown = all.filter((l) => (lookCatV === 'all' ? true : lookCatV === 'mine' ? l.mine : !l.mine && l.cat === lookCatV));
     const grid = el('div', 'thumbs vlog-looks');
-    [null, ...Engine.looks()].forEach((look) => {
+    [null, ...shown].forEach((look) => {
       const id = look ? look.id : '';
       const b = el('button', `thumb${c.look === id ? ' on' : ''}`);
       b.type = 'button';
@@ -3215,7 +3263,8 @@ window.Vlog = (function () {
   /* ---------- запись ролика ---------- */
   let result = null;
   let abort = null;
-  let quality = 720;
+  /* 1080p по умолчанию: соцсети пережимают ролик, и из 720p он выходит мыльным. Выбор запоминается */
+  let quality = (() => { try { return Number(localStorage.getItem('vlog-quality')) || 1080; } catch { return 1080; } })();
   /* обложка: кадр p.cover.at, по умолчанию начало; first — показать его первыми кадрами ролика */
   const coverAt = () => Math.max(0, Math.min(total() - 1, (p.cover && p.cover.at) || 0));
   let coverRun = 0;
@@ -3411,7 +3460,7 @@ window.Vlog = (function () {
     $('vlogTools').addEventListener('scroll', fadeTools, { passive: true });
     $('vlogTools').onclick = (e) => { const b = e.target.closest('button'); if (b) runTool(b.dataset.tool); };
     $('vlogSheetClose').onclick = () => openSheet('');
-    $('vlogQuality').onclick = (e) => { const b = e.target.closest('button'); if (b) { quality = Number(b.dataset.v); markQuality(); } };
+    $('vlogQuality').onclick = (e) => { const b = e.target.closest('button'); if (b) { quality = Number(b.dataset.v); try { localStorage.setItem('vlog-quality', String(quality)); } catch { /* без памяти браузера */ } markQuality(); } };
     $('vlogRecord').onclick = runExport;
     $('vlogCoverSet').onclick = () => { commit(() => { p.cover = { ...(p.cover || {}), at: Math.round(at) }; }); syncCover(); };
     $('vlogCoverFirst').onchange = (e) => commit(() => { p.cover = { at: coverAt(), ...(p.cover || {}), first: e.target.checked }; });
