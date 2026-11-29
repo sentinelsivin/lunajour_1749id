@@ -3880,10 +3880,12 @@
       };
       grid.append(b);
       if (p.mark) { actionThumb(c, p.mark); return; }
-      /* превью рисуются по одной, чтобы вкладка открывалась сразу */
+      /* превью рисуются по одной, чтобы вкладка открывалась сразу; на своём фото, как у эффектов */
       setTimeout(() => {
         const x = c.getContext('2d');
-        drawCover(x, sample, sample.width, sample.height, c.width, c.height);
+        const src = thumbSrc();
+        x.clearRect(0, 0, c.width, c.height);
+        drawCover(x, src.el, src.sw, src.sh, c.width, c.height);
         if (p.id) Scanner.draw(x, { scan: { ...Scanner.defaults(), ...p.set, on: true, seed: 4 }, note: state.note }, c.width, c.height);
       }, 30 * i);
     });
@@ -3919,7 +3921,9 @@
   function syncScan() {
     const sc = state.scan;
     const grid = $('scanGrid');
-    if (!grid.childElementCount || grid.dataset.lang !== I18n.lang) { buildScanGrid(); grid.dataset.lang = I18n.lang; }
+    /* новое своё фото перерисовывает превью наборов */
+    const scanKey = `${I18n.lang}:${srcKey(thumbSrc())}`;
+    if (!grid.childElementCount || grid.dataset.key !== scanKey) { buildScanGrid(); grid.dataset.key = scanKey; }
     grid.querySelectorAll('[data-scan]').forEach((b) => {
       const id = b.dataset.scan;
       b.classList.toggle('on', sc.on ? !!id && id === sc.preset : id === '');

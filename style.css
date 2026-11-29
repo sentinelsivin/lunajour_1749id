@@ -295,8 +295,6 @@ button { cursor: pointer; }
 /* разделов пять (с видео шесть): все помещаются в ряд даже на телефоне */
 #tools button { flex: 1 1 0; min-width: 0; }
 .subtools { border-top: 1px solid var(--hairline); }
-/* наборы сканера всегда одной полосой, чтобы под ними сразу были настройки */
-#scanGrid { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 76px; overflow-x: auto; scrollbar-width: none; align-items: start; }
 @media (min-width: 861px) { #tools { flex-wrap: nowrap; } }
 .subtools button { flex-basis: 52px; }
 
@@ -600,8 +598,6 @@ button { cursor: pointer; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .swatches { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
   .swatches button, .swatches label { flex: none; }
-  /* наборы сканера мельче: над ними должно оставаться место для настроек */
-  #scanGrid { grid-auto-columns: 64px; }
   .chips::-webkit-scrollbar { display: none; }
   .chips button { flex: none; }
   .thumbs { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 84px; align-items: start; overflow-x: auto; scrollbar-width: none; }
@@ -615,7 +611,6 @@ button { cursor: pointer; }
   .app.dock-full .panels { animation: panelGrid .3s ease-out; }
   .app.dock-full .chips { flex-wrap: wrap; }
   .app.dock-full .thumbs { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); overflow-x: visible; }
-  .app.dock-full #scanGrid { grid-auto-flow: column; grid-template-columns: none; overflow-x: auto; }
   .app.dock-full .thumbs.papers { grid-template-columns: repeat(2, 1fr); }
 }
 
