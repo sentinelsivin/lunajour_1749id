@@ -891,6 +891,8 @@ details.fine > summary::-webkit-details-marker { display: none; }
 details.fine > summary::after { content: ' ▾'; }
 details.fine[open] > summary::after { content: ' ▴'; }
 /* цвета шаблона коллажа: свёрнуты, если их много */
+/* «Подпись» в шаблоне, который её не печатает */
+.note-off { padding: 10px 12px; border: 1px solid var(--hairline); border-inline-start: 3px solid var(--accent-light); border-radius: 8px; background: var(--surface2); }
 details.tint-details { display: grid; gap: 12px; border-top: 1px solid var(--hairline); padding-top: 4px; }
 details.tint-details > summary { cursor: pointer; padding: 8px 0; color: var(--bone); font: 500 14px var(--body); list-style: none; }
 details.tint-details > summary::-webkit-details-marker { display: none; }

@@ -1730,6 +1730,17 @@ window.I18n = (function () {
     'Перетащи фото на другую ячейку, чтобы поменять их местами: здесь или прямо на карточке, когда панель закрыта.': 'Drag a photo onto another cell to swap them: here, or right on the card when the panel is closed.',
     'Текст шаблона пишется во вкладке «Подпись»: () ставит окошко для фото.': 'The template text is written in the Caption tab: () adds a photo window.',
     'Текст шаблона пишется во вкладке «Подпись».': 'The template text is written in the Caption tab.',
+    /* декор: подпись в шаблоне, названия слоёв */
+    'Выноска': 'Callout',
+    'Дудл': 'Doodle',
+    'В шаблоне': 'The template',
+    'подпись не печатается.': 'does not print the caption.',
+    'Текст этого шаблона задаётся в «Макете».': 'Its own text is set in Layout.',
+    'Чтобы была подпись, выбери другой шаблон или обычную карточку.': 'For a caption, pick another template or the plain card.',
+    'Открыть текст шаблона': 'Open template text',
+    'Открыть «Макет»': 'Open Layout',
+    'Белая обводка, как у наклейки': 'White outline, like a sticker',
+    'Как у стикера': 'As the sticker has',
   };
 
   const KEY = 'lunajour-lang';

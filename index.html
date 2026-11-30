@@ -296,14 +296,15 @@
         <div class="group" id="stickerCatalog">
           <p class="hint" data-dev="touch">Нажми на стикер, чтобы добавить. На карточке один палец двигает, два меняют размер и поворот.</p>
           <p class="hint" data-dev="desk">Нажми на стикер, чтобы добавить. На карточке тяни мышью, колесо меняет размер, правый клик открывает эффекты.</p>
+          <!-- надпись и своя картинка сверху: до них не надо листать весь каталог -->
+          <div class="row">
+            <button class="btn" id="textAdd" type="button">Добавить текст</button>
+            <button class="btn" id="stickerUpload" type="button">Своя картинка</button>
+            <button class="btn" id="stickerPaste" type="button" hidden title="Вставить картинку (Ctrl+V)">Вставить</button>
+          </div>
           <div class="chips" id="stickerTabs"></div>
           <p class="hint" id="stickerPackStatus" role="status" hidden></p>
           <div class="stickers" id="stickerGrid"></div>
-          <div class="row">
-            <button class="btn" id="stickerUpload" type="button">Своя картинка</button>
-            <button class="btn" id="stickerPaste" type="button" hidden title="Вставить картинку (Ctrl+V)">Вставить</button>
-            <button class="btn" id="textAdd" type="button">Добавить текст</button>
-          </div>
           <p class="hint">Для своей картинки лучше всего PNG с прозрачным фоном.</p>
           <p class="hint" id="layerListHint" hidden>В полосе сверху: нажми на слой, чтобы выбрать его, удерживай и тяни на место другого, чтобы поменять порядок. Текст правится двойным нажатием прямо на карточке.</p>
         </div>
@@ -332,8 +333,8 @@
           <div class="chips" id="layerSub"></div>
           <div class="group" data-sub="look">
             <p class="hint">Тяни угловой маркер для масштаба, круглый — для поворота. На телефоне можно двумя пальцами. Мышью: колесо меняет размер, Shift + колесо поворачивает.</p>
-            <label class="slider">Размер<input id="layerSize" type="range" min="0.005" max="1.5" step="0.005"></label>
-            <label class="slider">Поворот<input id="layerRot" type="range" min="-180" max="180" step="1" data-def="0"></label>
+            <label class="slider">Размер<input id="layerSize" type="range" min="0.005" max="1.5" step="0.005" data-fmt="pct"></label>
+            <label class="slider">Поворот<input id="layerRot" type="range" min="-180" max="180" step="1" data-def="0" data-fmt="deg"></label>
             <label class="slider">Непрозрачность<input id="layerOpacity" type="range" min="0.1" max="1" step="0.01" data-def="1"></label>
           </div>
           <div class="group" data-sub="text" id="textTools" hidden>
@@ -369,7 +370,7 @@
           </div>
           <div class="group" data-sub="edge">
             <div class="group" id="dieTools" hidden>
-              <span class="label">Эффект наклейки</span>
+              <span class="label">Белая обводка, как у наклейки</span>
               <div class="seg" id="dieSeg">
                 <button type="button" data-v="off">Выключен</button>
                 <button type="button" data-v="on">Включён</button>
@@ -379,7 +380,7 @@
             </div>
             <div class="group"><span class="label">Тень</span>
               <div class="seg" id="layerShadow">
-                <button type="button" data-v="auto">Как было</button>
+                <button type="button" data-v="auto">Как у стикера</button>
                 <button type="button" data-v="none">Нет</button>
                 <button type="button" data-v="soft">Мягкая</button>
                 <button type="button" data-v="hard">Резкая</button>
@@ -659,6 +660,10 @@
       </section>
 
       <section class="panel" data-panel="note" hidden>
+        <div class="group note-off" id="noteOff" hidden>
+          <p class="hint" id="noteOffText"></p>
+          <div class="row"><button class="btn small" id="noteOffGo" type="button">Открыть «Макет»</button></div>
+        </div>
         <div class="row" id="signField" hidden>
           <label class="check grow"><input id="noteSign" type="checkbox">Мой ник на карточке</label>
           <button class="btn small" id="signSetup" type="button">Мой набор</button>

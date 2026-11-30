@@ -4006,6 +4006,10 @@
     { id: 'ui', name: 'Как экран', ids: ['mac', 'captcha', 'musicWidget', 'marked', 'markedNet', 'mindmap'] },
   ];
   const catOf = (id) => (CATS.find((c) => c.ids.includes(id)) || CATS[0]).id;
+  /* Шаблоны, где текст из «Подписи» не печатается нигде: у них нет полосы подписи и нет мест для её слов.
+     У части из них свой текст в полях «Макета» (fields). Новый шаблон с noNote и без своих слов — сюда. */
+  const CAPTIONLESS = ['spiralStamps', 'twoClouds', 'doodles', 'splitStrip', 'triptych', 'threeOnFabric', 'diptych', 'eyeStrip', 'eyeBand', 'gallery', 'nineBits', 'redBlocks', 'heirloomOval', 'heirloomPair', 'eyeshadow', 'stitchedCorners', 'memoryRoute', 'wishBasket', 'appleBooth', 'drinkBooth', 'musicWidget', 'moodboard'];
+  const captionless = (id) => CAPTIONLESS.includes(id);
 
-  window.Collages = { COLLAGES, CATS, catOf, ready: collageAssetsReady, COLORABLE, hasColorFrame, paletteOf, count, byId, geometry, cellAt, cellOf, drawFrame, drawOver, clipBox, clipCell };
+  window.Collages = { COLLAGES, CATS, catOf, captionless, ready: collageAssetsReady, COLORABLE, hasColorFrame, paletteOf, count, byId, geometry, cellAt, cellOf, drawFrame, drawOver, clipBox, clipCell };
 })();
