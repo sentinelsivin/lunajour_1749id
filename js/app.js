@@ -1793,7 +1793,10 @@
       b.className = 'layer-item';
       b.dataset.i = i;
       b.classList.toggle('on', multiMode ? multi.has(i) : i === selectedLayer);
-      b.setAttribute('aria-label', l.type === 'text' ? `${t('Текст')}: ${l.text || ''}` : t('Стикер'));
+      /* как слой назван в списке: что это на самом деле, а не всегда «Стикер» */
+      const kind = l.type === 'ink' ? t('Рисунок') : l.drawLabel ? `${t('Выноска')}: ${l.text || ''}` : l.type === 'text' ? `${t('Текст')}: ${l.text || ''}`
+        : l.vec && Render.DOODLES.some(([id]) => id === l.vec) ? t('Дудл') : l.img ? t('Своя картинка') : t('Стикер');
+      b.setAttribute('aria-label', kind);
       b.title = b.getAttribute('aria-label');
       b.append(Render.layerThumb(l, assets, 112));
       list.append(b);
@@ -2991,7 +2994,17 @@
   }
 
   /* ---------- панель подписи ---------- */
+  /* Шаблон коллажа, где подпись не печатается: говорим об этом прямо в «Подписи», а не молчим */
+  function syncNoteOff() {
+    const tpl = collageTpl();
+    const off = !!tpl && Collages.captionless(tpl.id);
+    $('noteOff').hidden = !off;
+    if (!off) return;
+    $('noteOffText').textContent = `${t('В шаблоне')} «${t(tpl.name)}» ${t('подпись не печатается.')} ${t(tpl.fields ? 'Текст этого шаблона задаётся в «Макете».' : 'Чтобы была подпись, выбери другой шаблон или обычную карточку.')}`;
+    $('noteOffGo').textContent = t(tpl.fields ? 'Открыть текст шаблона' : 'Открыть «Макет»');
+  }
   function syncNote() {
+    syncNoteOff();
     const moods = $('moodChips');
     moods.replaceChildren();
     MOODS.forEach((m) => chip(moods, m, m === state.note.mood, () => {
@@ -4501,6 +4514,20 @@
     document.querySelectorAll('#layerTools [data-sub]').forEach((el) => { el.hidden = el.dataset.sub !== cur; });
   }
 
+  /* Цвет новой надписи по тому, что под ней на карточке: на тёмном белая, на светлом чёрная */
+  function inkAt(fx, fy) {
+    try {
+      const w = Math.max(1, Math.round(card.width * 0.3));
+      const h = Math.max(1, Math.round(card.height * 0.08));
+      const d = ctx.getImageData(Math.round(card.width * fx - w / 2), Math.round(card.height * fy - h / 2), w, h).data;
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 16) { sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++; }
+      return sum / Math.max(1, n) / 255 > 0.5 ? '#111111' : '#ffffff';
+    } catch {
+      return luminance(state.paperColor) > 0.45 ? '#111111' : '#ffffff';
+    }
+  }
   function addLayer(layer) {
     addingSticker = false;
     /* новый текст сразу открывает свои настройки текста */
@@ -4782,7 +4809,7 @@
   /* Каждый штрих — отдельный слой «ink» (js/render.js): его потом двигают и меняют, как стикер.
      Настройки кисти — не часть карточки, а инструмент: помним их в браузере между сеансами. */
   const DRAW_COLORS = ['#ffffff', '#111111', '#cfe6a8', '#86c96b', '#f4c6cf', '#f472b6', '#d64545', '#ffe27a', '#e8913a', '#6c9fe0', '#a78bfa'];
-  const BRUSHES = [['line', 'Линия'], ['callout', 'Подпись'], ['text', 'Текстом'], ['symbols', 'Значками'], ['scatter', 'Россыпь'], ['haze', 'Дымка'], ['doodle', 'Дудлы'], ['erase', 'Ластик']];
+  const BRUSHES = [['line', 'Линия'], ['callout', 'Выноска'], ['text', 'Текстом'], ['symbols', 'Значками'], ['scatter', 'Россыпь'], ['haze', 'Дымка'], ['doodle', 'Дудлы'], ['erase', 'Ластик']];
   /* что повторять вдоль линии: рисованные значки (v:) и эмодзи */
   const DRAW_SYMS = [['v:dHeart', '♡'], ['v:dSparkle', '✦'], ['v:dStar', '☆'], ['v:dFlower', '✿'], ['dot', '•'], ['v:dSmile', '☺'], ['🌸', '🌸'], ['🍓', '🍓'], ['✨', '✨'], ['💗', '💗'], ['🎀', '🎀'], ['⭐', '⭐']];
   const DRAW_FONTS = ['caveat', 'golos', 'yeseva', 'mono'];
@@ -4860,8 +4887,8 @@
     $('drawText').addEventListener('input', (e) => { draw.text = e.target.value; saveDraw(); });
     $('drawLabel').addEventListener('input', (e) => { draw.label = e.target.value; saveDraw(); });
     $('drawClear').onclick = () => {
-      /* весь рисунок: штрихи, дудлы и подписи, созданные кистью */
-      const drawn = (l) => l.type === 'ink' || l.drawLabel || (l.vec && Render.DOODLES.some(([id]) => id === l.vec));
+      /* весь рисунок: штрихи, дудлы и выноски, созданные кистью; стикеры из «Стикеры → Дудлы» не трогаем */
+      const drawn = (l) => l.type === 'ink' || l.drawLabel || (l.vec && l.brush);
       if (!state.layers.some(drawn)) return;
       state.layers = state.layers.filter((l) => !drawn(l));
       selectedLayer = -1;
@@ -4914,7 +4941,8 @@
       }
       if (draw.brush === 'doodle') {
         /* дудл ставится туда, куда нажали, чуть наклонённым, как от руки */
-        state.layers = [...state.layers, { type: 'sticker', vec: draw.doodle, color: draw.color, size: drawWidth('doodle'), x: px / W, y: py / H, rot: (Math.random() - 0.5) * 0.35 }];
+        /* brush: дудл поставлен кистью — его стирает «Стереть весь рисунок», а дудлы-стикеры остаются */
+        state.layers = [...state.layers, { type: 'sticker', vec: draw.doodle, brush: true, color: draw.color, size: drawWidth('doodle'), x: px / W, y: py / H, rot: (Math.random() - 0.5) * 0.35 }];
         remember('sticker', `v:${draw.doodle}`);
         update();
         commitHistory();
@@ -5497,9 +5525,21 @@
 
     $('stickerUpload').onclick = () => $('fileSticker').click();
     $('fileSticker').onchange = (e) => { addStickerFiles(e.target.files); e.target.value = ''; };
-    $('textAdd').onclick = () => addLayer({
-      type: 'text', text: t('мой день'), font: 'caveat', color: luminance(state.paperColor) > 0.45 ? '#111111' : '#ffffff', bg: '#ffffff', style: 'none', size: 0.09,
-    });
+    $('textAdd').onclick = () => {
+      addLayer({ type: 'text', text: t('мой день'), font: 'caveat', color: inkAt(0.5, 0.45), bg: '#ffffff', style: 'none', size: 0.09 });
+      /* поле текста сразу в фокусе, слово выделено: начинаешь печатать — и оно заменяется своим.
+         Панель могла ещё выезжать: тогда пробуем ещё раз чуть позже */
+      const focusText = (tries) => {
+        const f = $('layerText');
+        if (!f) return;
+        if (f.offsetParent === null) { if (tries) setTimeout(() => focusText(tries - 1), 150); return; }
+        /* по центру панели: сверху её закрывает закреплённый ряд слоёв */
+        f.focus({ preventScroll: true });
+        f.select();
+        f.scrollIntoView({ block: 'center' });
+      };
+      requestAnimationFrame(() => focusText(3));
+    };
     $('layerText').oninput = (e) => editLayer({ text: e.target.value }, true);
     $('playerElapsed').oninput = e => editLayer({ elapsed: e.target.value }, true);
     $('playerDuration').oninput = e => editLayer({ duration: e.target.value }, true);
@@ -5630,6 +5670,8 @@
       selectedLayer = -1;
       syncLayerTools();
       update();
+      /* как и в остальных местах: удалённое можно вернуть прямо из сообщения */
+      toast(t('Удалено.'), { label: t('Отменить'), run: undo });
     };
     /* выше и ниже: меняем порядок, чтобы стикер лёг поверх соседа или под него */
     const move = (d) => {
@@ -5657,9 +5699,11 @@
     $('multiAll').onclick = () => { multi = new Set(state.layers.map((_, i) => i)); syncLayerTools(); invalidate(); };
     $('multiNone').onclick = () => { multi = new Set(); syncLayerTools(); invalidate(); };
     $('multiDelete').onclick = () => {
+      const n = multi.size;
       state.layers = state.layers.filter((_, i) => !multi.has(i));
       multi = new Set();
       done();
+      toast(`${t('Удалено')}: ${n}.`, { label: t('Отменить'), run: undo });
     };
     $('multiCopy').onclick = () => {
       const copies = [...multi].sort((a, b) => a - b).map((i) => ({ ...state.layers[i], x: clamp(state.layers[i].x + 0.05, 0, 1), y: clamp(state.layers[i].y + 0.05, 0, 1) }));
@@ -6248,6 +6292,12 @@
       setPhase('shoot');
       openCamera(Camera.start).then((ok) => { if (!ok) syncStarter(); });
     };
+    /* из «Подписи» в «Макет», где у шаблона свой текст или можно выбрать другой */
+    $('noteOffGo').onclick = () => {
+      document.querySelector('.panels').scrollTop = 0;
+      setTab('collage');
+      showHint('collage');
+    };
     /* текст фраз живёт в «Подписи»: кнопка ведёт туда */
     $('collageText').onclick = () => {
       document.querySelector('.panels').scrollTop = 0;
@@ -6359,7 +6409,10 @@
     if (on) requestAnimationFrame(() => {
       const b = box.getBoundingClientRect();
       const r = on.getBoundingClientRect();
-      if (r.right > b.right) box.scrollLeft += r.right - b.right + 8;
+      /* если открытая вкладка видна и без прокрутки, ряд стоит в начале: первую вкладку не обрезает */
+      const right = r.right - b.left + box.scrollLeft;
+      if (right + 8 <= box.clientWidth) box.scrollLeft = 0;
+      else if (r.right > b.right) box.scrollLeft += r.right - b.right + 8;
       else if (r.left < b.left) box.scrollLeft -= b.left - r.left + 8;
     });
   }
@@ -6548,6 +6601,7 @@
     if (tab === 'motif') syncMotifs();
     if (tab === 'collage') syncCollages();
     if (tab === 'styles') syncStyles();
+    if (tab === 'note') syncNoteOff();
     if (tab === 'color') {
       /* миниатюрам шаблонов нужны все таблицы: подгружаем их, когда вкладку открыли */
       Render.LOOKS.forEach((l) => { if (l.adjust.lut) Render.loadLut(l.adjust.lut); });
@@ -6643,6 +6697,9 @@
   }
   function sliderText(el) {
     const v = Number(el.value);
+    /* свой вид значения: размер в процентах, поворот в градусах */
+    if (el.dataset.fmt === 'pct') return `${Math.round(v * 100)}%`;
+    if (el.dataset.fmt === 'deg') return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}°`;
     const min = Number(el.min);
     const max = Number(el.max);
     if (min >= 0 && max <= 1) return `${Math.round(v * 100)}%`;
