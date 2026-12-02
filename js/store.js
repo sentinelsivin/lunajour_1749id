@@ -39,6 +39,8 @@
     del: (key) => run('readwrite', (s) => s.delete(key)).catch(() => null),
     /* все ключи: для экрана «Память», чтобы посчитать, что сколько занимает */
     keys: () => run('readonly', (s) => s.getAllKeys()).catch(() => []),
+    /* всё стереть: только для восстановления из резервной копии */
+    clear: () => run('readwrite', (s) => s.clear()).then(() => true, (err) => failed('*', err)),
     isFull,
   };
 })();

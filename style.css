@@ -1472,3 +1472,5 @@ html, body { overscroll-behavior: none; }
 .sound-row { flex-wrap: wrap; }
 .sound-acts { display: flex; gap: 4px; }
 .sound-acts .btn { min-width: 34px; padding-left: 8px; padding-right: 8px; }
+
+#backupApply.danger { color: var(--danger); border-color: var(--danger); }

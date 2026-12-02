@@ -3,7 +3,7 @@
   const { CATEGORIES, MOTIFS, SYMBOLS, DEMO_PIECES, WORD_FONTS, ORBIT_STYLES, makeRng, byId } = window.Motifs;
   const Render = window.Render;
   const { RATIOS, PAPERS, FONTS, renderCard, sampleScene, layout, slotFrame, canvas, clearMasks, paintPaper, drawCover, luminance } = window.Render;
-  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print } = window;
+  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print, Backup } = window;
   const { t } = I18n;
 
   const $ = (id) => document.getElementById(id);
@@ -6656,6 +6656,117 @@
   /* лёгкая отдача пальцу: прилипание, смена раздела. На iPhone браузер вибрацию не даёт, там просто тихо */
   window.tick = (ms = 8) => { try { if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(ms); } catch { /* без вибрации */ } };
 
+  /* ---------- резервная копия всего одним файлом (js/backup.js) ---------- */
+  const BACKUP_AT = 'lunajour-backup-at';
+  const localKeys = () => {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('lunajour') || k.startsWith('vlog-'))) out[k] = localStorage.getItem(k);
+      }
+    } catch { /* без настроек */ }
+    return out;
+  };
+  const sizeText = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} ${t('ГБ')}` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} ${t('МБ')}` : `${Math.max(1, Math.round(b / 1024))} ${t('КБ')}`);
+  let backupFound = null;
+  const longDate = (ms) => new Date(ms).toLocaleDateString(I18n.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+  function syncBackup() {
+    let last = 0;
+    try { last = Number(localStorage.getItem(BACKUP_AT)) || 0; } catch { /* нет памяти */ }
+    $('backupLast').textContent = last
+      ? `${t('Последняя копия')}: ${longDate(last)}.`
+      : t('Копии ещё не было. Всё хранится только в этом браузере: очистка памяти или новый телефон сотрут работу.');
+    $('backupFound').hidden = !backupFound;
+  }
+  function openBackup() {
+    setMore(false);
+    backupFound = null;
+    $('backupStatus').textContent = '';
+    syncBackup();
+    $('backupSheet').showModal();
+  }
+  async function saveBackup() {
+    const btn = $('backupSave');
+    btn.disabled = true;
+    $('backupStatus').textContent = t('Собираю копию…');
+    try {
+      /* черновик открытой карточки сначала записываем, чтобы в копию попало последнее */
+      if (phase === 'edit') { clearTimeout(draftTimer); await writeDraft(); }
+      const entries = [];
+      for (const key of await Store.keys()) entries.push([key, await Store.get(key)]);
+      const blob = Backup.pack(entries, localKeys());
+      const name = `lunajour-${today()}.${Backup.EXT}`;
+      const how = await deliver([blob], [name]);
+      if (how !== 'cancelled') {
+        try { localStorage.setItem(BACKUP_AT, String(Date.now())); } catch { /* дата не запомнится */ }
+        $('backupStatus').textContent = `${t('Копия сохранена')}: ${name}, ${sizeText(blob.size)}.`;
+      } else $('backupStatus').textContent = '';
+      syncBackup();
+    } catch {
+      $('backupStatus').textContent = t('Не получилось собрать копию.');
+    }
+    btn.disabled = false;
+  }
+  async function readBackup(file) {
+    if (!file) return;
+    $('backupStatus').textContent = t('Читаю файл…');
+    try {
+      backupFound = await Backup.unpack(file);
+      const s = Backup.summary(backupFound.entries);
+      const when = backupFound.at ? longDate(backupFound.at) : '';
+      const parts = [
+        s.card && t('незаконченная карточка'),
+        s.vlogs && `${t('роликов')}: ${s.vlogs}`,
+        s.journal && `${t('карточек в дневнике')}: ${s.journal}`,
+        s.styles && `${t('стилей')}: ${s.styles}`,
+        s.sounds && `${t('звуков')}: ${s.sounds}`,
+        s.fonts && `${t('шрифтов')}: ${s.fonts}`,
+      ].filter(Boolean);
+      $('backupWhat').textContent = `${t('Копия')}${when ? ` ${t('от')} ${when}` : ''}: ${parts.join(', ') || t('почти пустая')}.`;
+      $('backupStatus').textContent = '';
+    } catch {
+      backupFound = null;
+      $('backupStatus').textContent = t('Это не резервная копия Lunajour или файл обрезан.');
+    }
+    syncBackup();
+  }
+  async function applyBackup() {
+    const btn = $('backupApply');
+    /* второе нажатие подтверждает: замена стирает то, что сейчас на устройстве */
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = '1';
+      btn.textContent = t('Точно заменить? Нажми ещё раз');
+      btn.classList.add('danger');
+      setTimeout(() => { delete btn.dataset.armed; btn.textContent = t('Заменить всё на копию'); btn.classList.remove('danger'); }, 4000);
+      return;
+    }
+    if (!backupFound) return;
+    btn.disabled = true;
+    $('backupStatus').textContent = t('Восстанавливаю…');
+    clearTimeout(draftTimer);
+    try {
+      if (!(await Store.clear())) throw new Error('clear');
+      for (const [key, value] of backupFound.entries) {
+        if (!(await Store.set(key, value))) throw new Error('set');
+      }
+      try { Object.entries(backupFound.local).forEach(([k, v]) => localStorage.setItem(k, v)); } catch { /* настройки не вернутся */ }
+      $('backupStatus').textContent = t('Готово. Приложение перезапускается…');
+      setTimeout(() => location.reload(), 600);
+    } catch {
+      btn.disabled = false;
+      $('backupStatus').textContent = t('Не всё восстановилось: в браузере не хватило места. Освободи место и попробуй снова.');
+    }
+  }
+  function bindBackup() {
+    $('backupBtn').onclick = openBackup;
+    $('backupClose').onclick = () => $('backupSheet').close();
+    $('backupSave').onclick = saveBackup;
+    $('backupOpen').onclick = () => $('fileBackup').click();
+    $('fileBackup').onchange = (e) => { readBackup(e.target.files[0]); e.target.value = ''; };
+    $('backupApply').onclick = applyBackup;
+  }
+
   /* ---------- привязка событий ---------- */
   function bindEvents() {
     document.querySelectorAll('[data-bind]').forEach((el) => {
@@ -6965,6 +7076,7 @@
     ['Мой ник', 'ник подпись водяной знак автор handle watermark', '#brand', 'brandHandle'],
     ['Фирменные цвета', 'цвета бренд палитра brand colors', '#brand', 'brandColors'],
     ['План ленты', 'профиль сетка лента инстаграм feed grid', '#feed', null],
+    ['Резервная копия', 'копия бэкап резервная перенести телефон сохранить всё backup restore transfer', '#backup', null],
     ['Мои работы', 'работы черновик ролики влоги проекты открыть главная works projects drafts home', '#works', null],
     ['Новый ролик', 'влог ролик видео монтаж клипы новый vlog video new', '#newvideo', null],
     ['Дневник по дням', 'дневник календарь месяц настроение итог journal diary calendar mood', '#journal', null],
@@ -6985,7 +7097,7 @@
     ['Сохранить', 'экспорт скачать сохранить поделиться save export share', '#save', null],
     ['Клавиши', 'горячие клавиши shortcuts keys', '#keys', null],
   ];
-  const WHERE = { '#works': 'Главный экран', '#newvideo': 'Главный экран', '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
+  const WHERE = { '#backup': 'Меню ⋯', '#works': 'Главный экран', '#newvideo': 'Главный экран', '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
   const placeOf = (where) => {
     if (WHERE[where]) return t(WHERE[where]);
     const sec = secOf(where);
@@ -7050,7 +7162,7 @@
   }
   function goFind([, , where, el, sub]) {
     $('searchSheet').close();
-    const anywhere = ['#more', '#keys', '#brand', '#journal', '#works', '#newvideo'].includes(where);
+    const anywhere = ['#more', '#keys', '#brand', '#journal', '#works', '#newvideo', '#backup'].includes(where);
     if (!anywhere && phase !== 'edit') {
       toast(t('Сначала открой фото: «Галерея» или «Пример».'));
       return;
@@ -7060,6 +7172,7 @@
     else if (where === '#feed') openFeed();
     else if (where === '#journal') openJournal();
     else if (where === '#works') openWorks();
+    else if (where === '#backup') openBackup();
     else if (where === '#newvideo') openVlog({ fresh: true });
     else if (where === '#variants') openVariants();
     else if (where === '#keys') $('keysBtn').click();
@@ -7314,6 +7427,7 @@
     bindHome();
     bindBack();
     bindFonts();
+    bindBackup();
     $('panelTipOk').onclick = () => { $('panelTip').hidden = true; };
     bindKeyboard();
     Store.get('styles').then((list) => { if (Array.isArray(list)) myStyles = list; syncStyles(); }).catch(() => syncStyles());
