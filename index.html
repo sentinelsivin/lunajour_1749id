@@ -765,6 +765,9 @@
 <input id="vlogMaskFile" type="file" accept="image/*" hidden>
 <input id="vlogProjectFile" type="file" accept=".lunavlog,application/octet-stream" hidden>
 <input id="vlogMusicFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden>
+<input id="vlogSoundFile" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.ogg,.mov,.mp4" hidden>
+<input id="vlogPipFile" type="file" accept="image/*,video/*,.mov,.m4v" hidden>
+<input id="vlogFontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
 
 <dialog class="sheet" id="vlogExport" aria-labelledby="vlogExportTitle">
   <div class="sheet-head">
@@ -908,6 +911,11 @@
     <label class="slider">Размер<input id="brandSize" type="range" min="0.5" max="2.5" step="0.05"></label>
     <label class="slider">Прозрачность<input id="brandAlpha" type="range" min="20" max="100"></label>
     <label class="check"><input id="brandAuto" type="checkbox">Ставить ник на новые карточки</label>
+    <div class="group"><span class="label">Мои шрифты</span>
+      <div class="works-list" id="myFontsList"></div>
+      <button class="btn small" id="myFontAdd" type="button">+ Добавить шрифт</button>
+      <p class="hint">Файл TTF, OTF или WOFF. Шрифт появится везде: в подписи, надписях, стикерах и в ролике.</p>
+    </div>
     <div class="group"><span class="label">Фирменные цвета</span>
       <div class="swatches" id="brandColors"></div>
       <p class="hint">Встают первыми во всех палитрах: бумага, текст, стикеры, блёстки. Нажми на цвет, чтобы убрать его.</p>
@@ -938,6 +946,7 @@
 <input id="fileMask" type="file" accept="image/*" hidden>
 <input id="fileSticker" type="file" accept="image/*" multiple hidden>
 <input id="fileCube" type="file" accept=".cube" multiple hidden>
+<input id="fileFont" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
 
 <script src="js/i18n.js"></script>
 <script src="js/motifs.js"></script>
@@ -950,6 +959,8 @@
 <script src="js/templates.js"></script>
 <script src="js/sticker-packs.js"></script>
 <script src="js/store.js"></script>
+<script src="js/fonts.js"></script>
+<script src="js/sounds.js"></script>
 <script src="js/journal.js"></script>
 <script src="js/variants.js"></script>
 <script src="js/print.js"></script>
