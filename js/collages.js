@@ -2151,6 +2151,8 @@
         pick: (key, def) => (chosen[key] && chosen[key] !== 'auto' ? chosen[key] : def),
         rng: Motifs.makeRng((s.seed || 7) * 13 + 1),
         marks: (s.marks && s.marks[id]) || tpl.demoMarks || [],
+        /* дни месяца, заданные дневником: фото встают ровно в свои дни */
+        days: Array.isArray(s.calDays) && s.calDays.length ? s.calDays : null,
       };
       const out = tpl.layout(W, H, env);
       return { tpl, box: { x: 0, y: 0, w: W, h: H }, W, H, note: null, items: [], pieces: [], holes: [], marks: [], ...out };
@@ -2616,7 +2618,8 @@
         const gy = region.y + (region.h - cs * (rows + headK)) / 2 + cs * headK;
         const want = env.pick('count', '12');
         const n = want === 'all' ? M.days : Math.min(M.days, Number(want));
-        const days = shuffled(Array.from({ length: M.days }, (_, i) => i + 1), env.rng).slice(0, n).sort((a, b) => a - b);
+        const fixed = env.days ? [...new Set(env.days.map(Number))].filter((d) => d >= 1 && d <= M.days).sort((a, b) => a - b) : [];
+        const days = fixed.length ? fixed : shuffled(Array.from({ length: M.days }, (_, i) => i + 1), env.rng).slice(0, n).sort((a, b) => a - b);
         const cells = [];
         if (bg !== 'none') cells.push({ x: 0, y: 0, w: W, h: bg === 'top' ? top : H, rot: 0 });
         days.forEach((d) => {

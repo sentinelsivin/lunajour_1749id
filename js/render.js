@@ -1348,7 +1348,9 @@
   function drawNote(ctx, s, L, W, H) {
     const n = s.note;
     const meta = [n.place, n.showDate && formatDate(n.date)].filter(Boolean).join(' · ');
-    if (!n.title && !meta && !n.mood) return;
+    /* фаза луны на дату подписи: маленький кружок перед штампом настроения */
+    const moon = n.moon && window.Moon ? window.Moon.phase(n.date) : null;
+    if (!n.title && !meta && !n.mood && !moon) return;
     const font = FONTS.find((f) => f.id === n.font) || FONTS[0];
     const u = Math.min(W, H) / 1080;
     const scale = NOTE_SIZES[n.size] || 1;
@@ -1368,7 +1370,9 @@
       ctx.shadowBlur = 18 * u;
     }
     const moodW = n.mood ? bw * 0.3 : 0;
-    const textW = bw - pad * 2 - moodW;
+    const moonR = moon ? 30 * u * scale : 0;
+    const moonW = moon ? moonR * 2 + 24 * u : 0;
+    const textW = bw - pad * 2 - moodW - moonW;
     let titleSize = 0;
     /* в ролике строки подписи появляются по очереди; размер считается по полной строке, чтобы не прыгал */
     const line = (str, x, y) => {
@@ -1390,6 +1394,16 @@
       const small = { ...font, weight: Math.min(font.weight, 500) };
       const size = fitText(ctx, meta, small, textW, 32 * u * scale);
       line(meta, pad, n.title ? bh / 2 + size + 16 * u : bh / 2 + size * 0.34);
+    }
+    if (moon) {
+      const a = textStep(s, u, 1, true);
+      if (a) {
+        ctx.save();
+        ctx.translate(bw - pad - moodW - moonR - (n.mood ? 8 * u : 0), bh / 2);
+        a.apply(ctx);
+        window.Moon.draw(ctx, 0, 0, moonR, moon.p, color, rgba(color, 0.2));
+        ctx.restore();
+      }
     }
     const stamp = n.mood ? textStep(s, u, n.mood.length, true) : null;
     if (n.mood && stamp) {
@@ -1536,6 +1550,8 @@
 
   function renderCard(ctx, s, slots, assets = {}, movePreview = null) {
     textIdx = 0;
+    /* живая карточка: в ролике фото плывёт за вырезами, стикеры качаются (js/live.js) */
+    if (sparkClock != null && s.motion && s.motion.live && window.Live) ({ s, slots } = window.Live.apply(s, slots, sparkClock));
     const W = ctx.canvas.width;
     const H = ctx.canvas.height;
     if (movePreview && sparkClock == null) {
