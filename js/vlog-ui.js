@@ -477,7 +477,8 @@ window.Vlog = (function () {
   function ovLabel(o) {
     const l = o.layer;
     if (l.type === 'text') return `T  ${String(l.text || '').replace(/\s+/g, ' ').slice(0, 24)}`;
-    if (l.type === 'voice') return `🎙 ${t('Голос')} ${fmt(o.end - o.start)}`;
+    if (l.type === 'voice') return l.sfx ? `♪ ${l.name || t('Звук')} ${fmt(o.end - o.start)}` : `🎙 ${t('Голос')} ${fmt(o.end - o.start)}`;
+    if (l.type === 'pip') return `▣ ${t('Окно')}`;
     if (l.type === 'effect') {
       const E = window.Effects;
       const S = window.Scanner;
@@ -906,7 +907,7 @@ window.Vlog = (function () {
   }
 
   const CLIP_SHEETS = ['frame', 'card', 'layout', 'look', 'fx', 'scan', 'shape', 'speed', 'vol', 'dur'];
-  const OV_SHEETS = ['text', 'style', 'anim', 'ovfx', 'ovscan', 'voicevol'];
+  const OV_SHEETS = ['text', 'style', 'anim', 'ovfx', 'ovscan', 'voicevol', 'pipstyle'];
   /* у эффекта на время свои шторки, у надписи и стикера свои */
   const ovSheetOk = (o, s) => (isFxOv(o) ? ['ovfx', 'ovscan'] : isVoiceOv(o) ? ['voicevol'] : ['text', 'style', 'anim']).includes(s);
   function selectOv(id, jump = true) {
@@ -1255,18 +1256,19 @@ window.Vlog = (function () {
     nav.classList.toggle('clip-mode', !!(c || o));
     $('vlogStage').classList.toggle('pan', !!c && !o);
     if (isVoiceOv(o)) {
-      nav.append(toolBtn('back', 'Все клипы'), toolBtn('voicevol', 'Громкость', sheet === 'voicevol'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
+      nav.append(toolBtn('back', 'Готово'), toolBtn('voicevol', 'Громкость', sheet === 'voicevol'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
       requestAnimationFrame(fadeTools);
       return;
     }
     if (isFxOv(o)) {
-      nav.append(toolBtn('back', 'Все клипы'), toolBtn('ovfx', 'Эффект', sheet === 'ovfx'), toolBtn('ovscan', 'Сканер', sheet === 'ovscan'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
+      nav.append(toolBtn('back', 'Готово'), toolBtn('ovfx', 'Эффект', sheet === 'ovfx'), toolBtn('ovscan', 'Сканер', sheet === 'ovscan'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
       requestAnimationFrame(fadeTools);
       return;
     }
     if (o) {
-      nav.append(toolBtn('back', 'Все клипы'));
+      nav.append(toolBtn('back', 'Готово'));
       if (o.layer.type === 'text') nav.append(toolBtn('text', 'Текст', sheet === 'text'));
+      else if (o.layer.type === 'pip') nav.append(toolBtn('pipstyle', 'Окно', sheet === 'pipstyle'));
       else nav.append(toolBtn('style', 'Вид', sheet === 'style'));
       nav.append(toolBtn('anim', 'Появление', sheet === 'anim'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
       requestAnimationFrame(fadeTools);
@@ -1299,9 +1301,9 @@ window.Vlog = (function () {
     'g-clip': ['frame', 'speed', 'dur'],
     'g-look': ['look'],
     'g-fx': ['fx', 'shape', 'scan', 'fxtime'],
-    'g-dress': ['format', 'card', 'layout'],
+    'g-dress': ['format', 'card', 'layout', 'pip'],
     'g-decor': ['textadd', 'stickers', 'subs'],
-    'g-sound': ['music', 'voice', 'vol'],
+    'g-sound': ['music', 'sounds', 'voice', 'vol'],
   };
   const SECTION_ORDER = ['g-edit', 'g-clip', 'g-look', 'g-fx', 'g-dress', 'g-decor', 'g-sound'];
   const groupLast = { 'g-edit': 'auto', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'fx', 'g-dress': 'card', 'g-decor': 'textadd', 'g-sound': 'music' };
@@ -1580,7 +1582,7 @@ window.Vlog = (function () {
     show(t('Готовлю звук…'));
     try {
       /* только речь: звук клипов и озвучка, без музыки */
-      const speech = { ...p, music: { ...p.music, track: '', fileId: '' } };
+      const speech = { ...p, music: { ...p.music, track: '', fileId: '' }, overlays: (p.overlays || []).filter((o) => !o.layer.sfx) };
       const buf = await window.VlogFast.mix(speech, total());
       if (!buf) { toast(t('В ролике нет звука речи: ни у клипов, ни в озвучке.')); return; }
       const lines = await window.VlogSubs.transcribe(buf, subsLang, (stage, k) => {
@@ -1620,7 +1622,7 @@ window.Vlog = (function () {
   /* ---------- шторка настроек ---------- */
   const SHEETS = {
     music: 'Музыка', format: 'Формат', frame: 'Кадр', card: 'Карточка', layout: 'Макет', look: 'Цвет', fx: 'Эффект', scan: 'Сканер', shape: 'Фигура', speed: 'Скорость', vol: 'Звук клипа', dur: 'Длина показа', project: 'Влог',
-    projects: 'Мои влоги', subs: 'Субтитры', voice: 'Озвучка', voicevol: 'Голос', auto: 'Собрать', textadd: 'Текст', fxtime: 'Эффект на время', text: 'Текст', stickers: 'Стикеры', ovfx: 'Эффект на время', ovscan: 'Сканер на время', style: 'Вид стикера', anim: 'Появление', trans: 'Переход',
+    projects: 'Мои влоги', subs: 'Субтитры', voice: 'Озвучка', voicevol: 'Голос', auto: 'Собрать', textadd: 'Текст', fxtime: 'Эффект на время', sounds: 'Звуки', pip: 'Окно поверх', pipstyle: 'Окно', text: 'Текст', stickers: 'Стикеры', ovfx: 'Эффект на время', ovscan: 'Сканер на время', style: 'Вид стикера', anim: 'Появление', trans: 'Переход',
   };
   /* стык ближе всего к указателю: на просмотре и на ленте видно, какой переход меняется */
   function pickJoin() {
@@ -1716,14 +1718,14 @@ window.Vlog = (function () {
     const side = $('vlogSide');
     const body = $('vlogSheetBody');
     const o = overlay();
-    const id = sheet || (desktop() ? (o ? (isFxOv(o) ? 'ovfx' : isVoiceOv(o) ? 'voicevol' : o.layer.type === 'text' ? 'text' : 'style') : clip() ? 'look' : join >= 0 ? 'trans' : 'project') : '');
+    const id = sheet || (desktop() ? (o ? (isFxOv(o) ? 'ovfx' : isVoiceOv(o) ? 'voicevol' : o.layer.type === 'text' ? 'text' : o.layer.type === 'pip' ? 'pipstyle' : 'style') : clip() ? 'look' : join >= 0 ? 'trans' : 'project') : '');
     $('vlog').classList.toggle('sheet-open', !!sheet);
     $('vlog').style.setProperty('--vlog-tools-h', `${$('vlogTools').offsetHeight}px`);
     body.textContent = '';
     side.hidden = !id;
     if (!id) return;
     const g = !multiOn() && !o ? groupOf(id) : '';
-    $('vlogSheetTitle').textContent = t(g ? GROUP_NAMES[g] : SHEETS[id] || '');
+    $('vlogSheetTitle').textContent = t(g ? GROUP_NAMES[g] : o && o.layer.sfx && id === 'voicevol' ? 'Звук' : SHEETS[id] || '');
     $('vlogSheetClose').hidden = desktop() && !sheet;
     if (g) {
       /* вкладки группы: переключаются без закрытия шторки */
@@ -1781,6 +1783,9 @@ window.Vlog = (function () {
     if (isVoiceOv(o) && id === 'voicevol') sheetVoiceVol(body, o);
     if (id === 'voice') sheetVoice(body);
     if (id === 'subs') sheetSubs(body);
+    if (id === 'sounds') sheetSounds(body);
+    if (id === 'pip') sheetPip(body);
+    if (o && o.layer.type === 'pip' && id === 'pipstyle') sheetPipStyle(body, o);
     if (!c) return;
     if (id === 'frame') sheetFrame(body, c);
     if (id === 'card') sheetCard(body, c);
@@ -1941,7 +1946,8 @@ window.Vlog = (function () {
         grid.append(b);
       });
       body.append(group('Готовые стили', grid));
-      body.append(group('Шрифт', chips(Render.FONTS.map((f) => [f.id, f.name]), l.font, (v) => {
+      body.append(group('Шрифт', chips([...Render.FONTS.map((f) => [f.id, f.own ? f.name : t(f.name)]), ['__add', t('+ Свой шрифт')]], l.font, (v) => {
+        if (v === '__add') { fontFor = o.id; $('vlogFontFile').click(); return; }
         const f = Render.FONTS.find((x) => x.id === v);
         if (f && document.fonts) document.fonts.load(`${f.weight} 40px ${f.css}`).then(() => { dirty = true; kick(); }).catch(() => {});
         editLayer(o, { font: v });
@@ -2477,12 +2483,12 @@ window.Vlog = (function () {
     toast(`${t('Голос записан')}: ${fmt(dur)}.`);
   }
   function sheetVoiceVol(body, o) {
-    body.append(slider('Громкость голоса', 0, 200, 5, o.layer.vol ?? 100, (v) => `${v}%`, (v) => { o.layer.vol = v; }));
-    body.append(checkRow('Чистый голос', !!o.layer.clean, (on) => commit(() => { o.layer.clean = on; })));
+    body.append(slider(o.layer.sfx ? 'Громкость' : 'Громкость голоса', 0, 200, 5, o.layer.vol ?? 100, (v) => `${v}%`, (v) => { o.layer.vol = v; }));
+    if (!o.layer.sfx) body.append(checkRow('Чистый голос', !!o.layer.clean, (on) => commit(() => { o.layer.clean = on; })));
     sheetSpanVoice(body, o);
   }
   function sheetSpanVoice(body, o) {
-    body.append(el('p', 'hint', `${t('Звучит')} ${fmt(o.start)} – ${fmt(o.end)}. ${t('Тяни полоску, чтобы сдвинуть голос, края обрезают начало и конец.')}`));
+    body.append(el('p', 'hint', `${t('Звучит')} ${fmt(o.start)} – ${fmt(o.end)}. ${t(o.layer.sfx ? 'Тяни полоску, чтобы сдвинуть звук, края обрезают начало и конец.' : 'Тяни полоску, чтобы сдвинуть голос, края обрезают начало и конец.')}`));
     const row = el('div', 'row');
     const look = el('button', 'btn small', t('Послушать'));
     look.type = 'button';
@@ -2490,7 +2496,10 @@ window.Vlog = (function () {
     const again = el('button', 'btn small', t('Записать ещё'));
     again.type = 'button';
     again.onclick = () => { at = o.end; selectOv(''); openSheet('voice'); };
-    row.append(look, again);
+    row.append(look);
+    /* у звука вместо новой записи голоса — ещё звуки */
+    if (o.layer.sfx) again.textContent = t('Ещё звук'), again.onclick = () => { selectOv(''); openSheet('sounds'); };
+    row.append(again);
     body.append(row);
   }
 
@@ -3285,6 +3294,236 @@ window.Vlog = (function () {
     }
   }
 
+  /* ---------- звуки: эффекты, «Мои звуки», звук из видео (js/sounds.js) ---------- */
+  const Sounds = window.Sounds;
+  let previewCtx = null;
+  let previewSrc = null;
+  /* послушать звук отдельно от ролика */
+  function playSound(sound) {
+    stopSound();
+    try {
+      previewCtx = previewCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (previewCtx.state === 'suspended') previewCtx.resume().catch(() => {});
+      const b = previewCtx.createBuffer(sound.channels.length, sound.channels[0].length, sound.sampleRate);
+      sound.channels.forEach((ch, k) => b.copyToChannel(ch, k));
+      previewSrc = previewCtx.createBufferSource();
+      previewSrc.buffer = b;
+      previewSrc.connect(previewCtx.destination);
+      previewSrc.start();
+    } catch { toast(t('Звук не проигрывается в этом браузере.')); }
+  }
+  function stopSound() {
+    if (!previewSrc) return;
+    try { previewSrc.stop(); } catch { /* уже кончился */ }
+    previewSrc = null;
+  }
+  async function decodeFile(blob) {
+    const data = await blob.arrayBuffer();
+    return new Promise((resolve, reject) => {
+      const r = Engine.audio().decodeAudioData(data, resolve, reject);
+      if (r && r.then) r.then(resolve, reject);
+    });
+  }
+  /* звук на ленту под линией времени: отдельный файл ролика, как запись голоса, но музыку не приглушает */
+  async function addSoundBlob(blob, name, durMs) {
+    if (!p.clips.length) { toast(t('Сначала добавь клипы и фото.')); return; }
+    const id = Timeline.uid();
+    if (!(await Store.set(`vlog-m-${id}`, blob))) {
+      toast(t('Звук не сохранился: в браузере кончилось место. Освободи место в «Память на устройстве».'), 8000);
+      return;
+    }
+    pauseNow();
+    let o = null;
+    commit(() => {
+      p.media[id] = { id, kind: 'voice', name, w: 0, h: 0, dur: durMs, thumb: '' };
+      o = Timeline.addOverlay(p, { type: 'voice', media: id, from: 0, dur: durMs, vol: 100, sfx: true, name }, Math.min(at, total() - 1));
+      o.end = Math.round(Math.min(total(), o.start + durMs));
+    });
+    ov = o.id;
+    sel = -1;
+    sheet = 'voicevol';
+    syncAll();
+    toast(`${t('Звук на ленте')}: ${name}. ${t('Двигай и обрезай его, как надпись.')}`);
+  }
+  const wavBlob = (sound) => new Blob([Sounds.wav(sound)], { type: 'audio/wav' });
+  async function addSfx(fx) {
+    const sound = await Sounds.renderSfx(fx.id);
+    if (sound) addSoundBlob(wavBlob(sound), t(fx.name), Math.round(Sounds.duration(sound) * 1000));
+  }
+  /* редактор звука из файла: кусок, громкость, плавные края */
+  let soundEdit = null;
+  let fontFor = '';
+  async function openSoundFile(file) {
+    if (!file) return;
+    toast(t('Достаю звук…'), 20000);
+    try {
+      const buf = await decodeFile(file);
+      const sound = Sounds.fromBuffer(buf);
+      const dur = Sounds.duration(sound);
+      if (!dur) throw new Error('empty');
+      soundEdit = { sound, name: String(file.name || t('Звук')).replace(/\.[^.]+$/, '').slice(0, 40), from: 0, to: dur, gain: 100, fade: true };
+      $('toast').hidden = true;
+      /* редактор звука — для всего ролика: выбор надписи или клипа снимаем */
+      ov = '';
+      sel = -1;
+      sheet = 'sounds';
+      syncAll();
+    } catch {
+      toast(t('Звук не достался: в этом файле нет звука или браузер его не читает. Попробуй MP4, MOV, MP3 или M4A.'), 6000);
+    }
+  }
+  const editedSound = () => Sounds.cut(soundEdit.sound, { from: soundEdit.from, to: soundEdit.to, gain: soundEdit.gain / 100, fadeIn: soundEdit.fade ? 0.15 : 0, fadeOut: soundEdit.fade ? 0.3 : 0 });
+  /* ползунок редактора: правит только редактор, не историю ролика */
+  function plainSlider(label, min, max, step, value, show, apply) {
+    const wrap = el('label', 'vlog-slider');
+    const head = el('span', 'label');
+    const val = el('b', '', show(value));
+    head.append(el('span', '', t(label)), val);
+    const input = el('input');
+    Object.assign(input, { type: 'range', min, max, step, value });
+    input.addEventListener('input', () => { const v = Number(input.value); val.textContent = show(v); apply(v); });
+    wrap.append(head, input);
+    return wrap;
+  }
+  function drawSoundWave(cv) {
+    const s = soundEdit;
+    const dur = Sounds.duration(s.sound);
+    const w = cv.width = cv.clientWidth * devicePixelRatio || 600;
+    const h = cv.height = 64 * devicePixelRatio;
+    const x = cv.getContext('2d');
+    const pk = Sounds.peaks(s.sound, Math.max(40, Math.round(w / (3 * devicePixelRatio))));
+    const bw = w / pk.length;
+    pk.forEach((v, k) => {
+      const tsec = (k / pk.length) * dur;
+      x.fillStyle = tsec >= s.from && tsec <= s.to ? '#6c9fe0' : 'rgba(140,140,140,.45)';
+      const bh = Math.max(2, v * h * (s.gain / 100));
+      x.fillRect(k * bw, (h - Math.min(h, bh)) / 2, Math.max(1, bw - 1), Math.min(h, bh));
+    });
+  }
+  function soundEditor(body) {
+    const s = soundEdit;
+    const dur = Sounds.duration(s.sound);
+    const name = el('input');
+    Object.assign(name, { type: 'text', value: s.name, maxLength: 40 });
+    name.oninput = () => { s.name = name.value; };
+    const nameBox = el('label', 'field', t('Название'));
+    nameBox.append(name);
+    const cv = el('canvas', 'vlog-wave-edit');
+    const redraw = () => drawSoundWave(cv);
+    const len = el('p', 'hint');
+    const showLen = () => { len.textContent = `${t('Длина')}: ${fmt((s.to - s.from) * 1000)}`; };
+    body.append(nameBox, cv,
+      plainSlider('Начало', 0, dur, 0.05, s.from, (v) => fmt(v * 1000), (v) => { s.from = Math.min(v, s.to - 0.1); redraw(); showLen(); }),
+      plainSlider('Конец', 0, dur, 0.05, s.to, (v) => fmt(v * 1000), (v) => { s.to = Math.max(v, s.from + 0.1); redraw(); showLen(); }),
+      plainSlider('Громкость', 0, 200, 5, s.gain, (v) => `${v}%`, (v) => { s.gain = v; redraw(); }),
+      checkRow('Плавно в начале и в конце', s.fade, (on) => { s.fade = on; }),
+      len);
+    showLen();
+    requestAnimationFrame(redraw);
+    const row = el('div', 'row vlog-acts');
+    const btn = (label, cls, run) => { const b = el('button', `btn small ${cls}`, t(label)); b.type = 'button'; b.onclick = run; row.append(b); return b; };
+    btn('▶ Слушать', '', () => playSound(editedSound()));
+    btn('Сохранить в мои звуки', 'primary', async () => {
+      const cutS = editedSound();
+      const item = await Sounds.save(wavBlob(cutS), s.name || t('Звук'), Sounds.duration(cutS));
+      if (!item) { toast(t('Звук не сохранился: в браузере кончилось место.')); return; }
+      stopSound();
+      soundEdit = null;
+      syncSheet();
+      toast(`${t('Сохранено в «Мои звуки»')}: ${item.name}`);
+    });
+    btn('На ленту', '', () => { const cutS = editedSound(); stopSound(); soundEdit = null; addSoundBlob(wavBlob(cutS), s.name || t('Звук'), Math.round(Sounds.duration(cutS) * 1000)); });
+    btn('Скачать файлом', '', () => window.Export.save(wavBlob(editedSound()), `${(s.name || 'sound').replace(/[\\/:*?"<>|]+/g, '')}.wav`));
+    btn('Отмена', '', () => { stopSound(); soundEdit = null; syncSheet(); });
+    body.append(row);
+    body.append(el('p', 'hint', t('Звук вырезается прямо на устройстве. «Мои звуки» общие для всех роликов: их можно ставить на ленту, музыкой или сохранить файлом WAV.')));
+  }
+  function sheetSounds(body) {
+    if (soundEdit) return soundEditor(body);
+    const add = el('div', 'row vlog-acts');
+    const fromFile = el('button', 'btn primary', t('+ Звук из видео или аудио'));
+    fromFile.type = 'button';
+    fromFile.onclick = () => $('vlogSoundFile').click();
+    add.append(fromFile);
+    body.append(add);
+    const fxBox = el('div', 'vlog-sfx');
+    Sounds.SFX.forEach((fx) => {
+      const row = el('div', 'vlog-sfx-row');
+      const play = el('button', 'btn small', `▶ ${t(fx.name)}`);
+      play.type = 'button';
+      play.onclick = async () => { const s = await Sounds.renderSfx(fx.id); if (s) playSound(s); };
+      const put = el('button', 'btn small', '+');
+      put.type = 'button';
+      put.title = t('На ленту под линией');
+      put.setAttribute('aria-label', `${t('На ленту')}: ${t(fx.name)}`);
+      put.onclick = () => addSfx(fx);
+      row.append(play, put);
+      fxBox.append(row);
+    });
+    body.append(group('Звуковые эффекты', fxBox));
+    const mine = el('div', 'works-list');
+    const empty = el('p', 'hint', t('Пока пусто. Достань звук из любого видео или аудиофайла кнопкой выше.'));
+    body.append(group('Мои звуки', mine, empty));
+    Sounds.list().then((items) => {
+      if (!mine.isConnected) return;
+      empty.hidden = items.length > 0;
+      items.forEach((it) => {
+        const row = el('div', 'work-row sound-row');
+        const text = el('div', 'work-text');
+        text.append(el('b', '', it.name), el('span', '', fmt(it.dur)));
+        const acts = el('div', 'sound-acts');
+        const b = (label, title, run) => { const x = el('button', 'btn small', label); x.type = 'button'; x.title = t(title); x.setAttribute('aria-label', `${t(title)}: ${it.name}`); x.onclick = run; acts.append(x); return x; };
+        b('▶', 'Слушать', async () => { const blob = await Sounds.blobOf(it.id); if (blob) playSound(Sounds.fromBuffer(await decodeFile(blob))); });
+        b('+', 'На ленту под линией', async () => { const blob = await Sounds.blobOf(it.id); if (blob) addSoundBlob(blob, it.name, it.dur); });
+        b('♪', 'Сделать музыкой ролика', async () => { const blob = await Sounds.blobOf(it.id); if (blob) { await setMusicFile(new File([blob], `${it.name}.wav`, { type: blob.type || 'audio/wav' })); toast(`${t('Музыка ролика')}: ${it.name}`); } });
+        b('⤓', 'Скачать файлом', async () => { const blob = await Sounds.blobOf(it.id); if (blob) window.Export.save(blob, `${it.name}.wav`); });
+        const del = b('×', 'Удалить', async () => {
+          if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = t('Точно?'); setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = '×'; } }, 3000); return; }
+          await Sounds.remove(it.id);
+          syncSheet();
+        });
+        row.append(text, acts);
+        mine.append(row);
+      });
+    });
+  }
+
+  /* ---------- окно поверх кадра: второе видео или фото ---------- */
+  async function addPipFile(file) {
+    if (!file) return;
+    if (!p.clips.length) { toast(t('Сначала добавь клипы и фото.')); return; }
+    toast(t('Загружаю…'), 15000);
+    try {
+      const m = await Engine.importFile(file);
+      $('toast').hidden = true;
+      p.media[m.id] = m;
+      const ar = m.w && m.h ? m.h / m.w : 1;
+      const o = addOverlay({ type: 'pip', media: m.id, kind: m.kind === 'video' ? 'video' : 'image', from: 0, x: 0.7, y: 0.27, size: 0.38, ar, shape: 'round', border: true, rot: 0 }, 'pipstyle');
+      if (o && m.kind === 'video' && m.dur) {
+        commitQuiet(() => { o.end = Math.round(Math.min(total(), o.start + m.dur)); });
+        syncAll();
+      }
+      toast(t('Окно на ленте. Тяни его пальцем, двумя пальцами меняй размер.'));
+    } catch {
+      toast(t('Этот файл не открылся. Попробуй MP4, MOV, JPG или PNG.'));
+    }
+  }
+  function sheetPip(body) {
+    const row = el('div', 'row vlog-acts');
+    const b = el('button', 'btn primary', t('+ Видео или фото окошком'));
+    b.type = 'button';
+    b.onclick = () => $('vlogPipFile').click();
+    row.append(b);
+    body.append(row, el('p', 'hint', t('Второе видео или фото маленьким окном поверх ролика: реакция, «до и после», вид с другой камеры. Окно двигается и меняет размер на просмотре, а время — на ленте, как надпись.')));
+  }
+  function sheetPipStyle(body, o) {
+    const l = o.layer;
+    body.append(group('Форма', chips([['rect', t('Прямоугольник')], ['round', t('Скругление')], ['circle', t('Круг')]], l.shape || 'round', (v) => editLayer(o, { shape: v }))));
+    body.append(checkRow('Белая рамка', l.border !== false, (on) => editLayer(o, { border: on })));
+    body.append(slider('Размер', 0.15, 0.9, 0.01, l.size || 0.38, (v) => `${Math.round(v * 100)}%`, (v) => { o.layer.size = v; }));
+    if (l.kind === 'video') body.append(el('p', 'hint', t('Звук окна не играет: в ролике звучит основной клип. Нужен звук из этого видео — достань его в «Звук» → «Звуки».')));
+  }
+
   async function setMusicFile(file) {
     if (!file) return;
     try {
@@ -3497,6 +3736,20 @@ window.Vlog = (function () {
     $('vlogPick').onclick = () => $('vlogFiles').click();
     $('vlogFiles').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
     $('vlogMusicFile').onchange = (e) => { setMusicFile(e.target.files[0]); e.target.value = ''; };
+    $('vlogSoundFile').onchange = (e) => { openSoundFile(e.target.files[0]); e.target.value = ''; };
+    $('vlogPipFile').onchange = (e) => { addPipFile(e.target.files[0]); e.target.value = ''; };
+    $('vlogFontFile').onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !window.MyFonts) return;
+      try {
+        const f = await window.MyFonts.add(file);
+        const o = p.overlays.find((x) => x.id === fontFor);
+        if (o) editLayer(o, { font: f.id });
+        toast(`${t('Шрифт добавлен')}: ${f.name}`);
+      } catch { toast(t('Этот файл не открылся как шрифт. Нужен TTF, OTF или WOFF.')); }
+    };
+    window.addEventListener('fonts-change', () => { if (open) { syncSheet(); dirty = true; kick(); } });
     $('vlogStickerFile').onchange = (e) => { addStickerFile(e.target.files[0]); e.target.value = ''; };
     $('vlogMaskFile').onchange = (e) => { addMaskFile(e.target.files[0]); e.target.value = ''; };
     $('vlogProjectFile').onchange = (e) => { importProject(e.target.files[0]); e.target.value = ''; };

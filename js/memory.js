@@ -30,6 +30,8 @@ window.Memory = (function () {
     { id: 'styles', name: 'Мои стили', test: (k) => k === 'styles', note: 'Отдельный стиль удаляется в «Декор» → «Мои стили».' },
     { id: 'feed', name: 'План ленты', test: (k) => k === 'feed', note: 'Посты удаляются в меню ⋯ → План ленты.' },
     { id: 'journal', name: 'Дневник', test: (k) => k === 'journal' || k.startsWith('jr-'), note: 'Записи удаляются в меню ⋯ → Дневник по дням: нажми на день. Запись в дневник выключается там же.' },
+    { id: 'sounds', name: 'Мои звуки', test: (k) => k === 'sounds' || k.startsWith('snd-'), note: 'Звуки удаляются в ролике: «Звук» → «Звуки».' },
+    { id: 'fonts', name: 'Мои шрифты', test: (k) => k === 'myFonts', note: 'Шрифты удаляются в меню ⋯ → Мой набор.' },
     { id: 'music', name: 'Своя музыка карточки', test: (k) => k === 'music' },
     { id: 'other', name: 'Настройки и недавнее', test: () => true },
   ];

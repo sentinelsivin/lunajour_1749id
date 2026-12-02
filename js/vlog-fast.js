@@ -36,6 +36,8 @@ window.VlogFast = (function () {
   async function can(p, size = 720) {
     if (!hasApi() || !p.clips.length) return false;
     if (audible(p).some((c) => (c.speed || 1) !== 1)) return false;
+    /* видео в окне поверх кадра быстрая запись не декодирует: такой ролик пишется в реальном времени */
+    if ((p.overlays || []).some((o) => o.layer.type === 'pip' && o.layer.kind === 'video')) return false;
     let bytes = 0;
     for (const id of new Set(audible(p).map((c) => c.media))) {
       const b = await Engine.blobOf(id);
@@ -139,7 +141,8 @@ window.VlogFast = (function () {
       wire(oc, src, g, o.layer.clean);
       g.connect(oc.destination);
       src.start(s, off, l);
-      voices.push({ s, l, buf, off, v });
+      /* звуковые эффекты не приглушают музыку, как и в просмотре */
+      if (!o.layer.sfx) voices.push({ s, l, buf, off, v });
       any = true;
     }
 

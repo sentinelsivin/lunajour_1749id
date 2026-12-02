@@ -1463,3 +1463,12 @@ html, body { overscroll-behavior: none; }
 .panel-tip[hidden] { display: none; }
 .panel-tip span { flex: 1; min-width: 0; }
 .app:not(.tool-open) .panel-tip { display: none; }
+
+/* ---------- звуки ролика ---------- */
+.vlog-sfx { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.vlog-sfx-row { display: flex; gap: 4px; min-width: 0; }
+.vlog-sfx-row .btn:first-child { flex: 1; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vlog-wave-edit { display: block; width: 100%; height: 64px; border-radius: 6px; background: var(--surface2); }
+.sound-row { flex-wrap: wrap; }
+.sound-acts { display: flex; gap: 4px; }
+.sound-acts .btn { min-width: 34px; padding-left: 8px; padding-right: 8px; }

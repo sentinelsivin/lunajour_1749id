@@ -2415,12 +2415,12 @@
 
   /* выпадающий список шрифтов: первая строка значит «шрифт по умолчанию» */
   function fontSelect(el, first, current) {
-    if (el.dataset.lang !== I18n.lang || !el.options.length) {
+    if (el.dataset.lang !== I18n.lang || el.options.length !== Effects.fonts().length + 1) {
       el.replaceChildren();
       [{ id: '', name: first, css: '' }, ...Effects.fonts()].forEach((f) => {
         const o = document.createElement('option');
         o.value = f.id;
-        o.textContent = f.id ? t(f.name) : first;
+        o.textContent = f.id ? (f.own ? f.name : t(f.name)) : first;
         if (f.css) o.style.fontFamily = f.css;
         el.append(o);
       });
@@ -2868,13 +2868,14 @@
     const fonts = $('fontList');
     fonts.replaceChildren();
     FONTS.forEach((f) => {
-      chip(fonts, t(f.name), f.id === state.note.font, () => {
+      chip(fonts, f.own ? f.name : t(f.name), f.id === state.note.font, () => {
         state.note.font = f.id;
         syncSlotCount();
         syncNote();
         update();
       }).style.fontFamily = f.css;
     });
+    chip(fonts, t('+ Свой шрифт'), false, () => pickFont('note'));
     swatches($('textSwatches'), TEXT_COLORS, state.note.color, (c) => {
       state.note.color = c;
       syncNote();
@@ -3083,6 +3084,7 @@
   function openBrand() {
     setMore(false);
     syncBrand();
+    syncMyFonts();
     $('brandSheet').showModal();
   }
   function bindBrand() {
@@ -5212,8 +5214,9 @@
     const fonts = $('layerFonts');
     fonts.replaceChildren();
     FONTS.forEach((f) => {
-      chip(fonts, t(f.name), f.id === l.font, () => editLayer({ font: f.id })).style.fontFamily = f.css;
+      chip(fonts, f.own ? f.name : t(f.name), f.id === l.font, () => editLayer({ font: f.id })).style.fontFamily = f.css;
     });
+    chip(fonts, t('+ Свой шрифт'), false, () => pickFont('layer'));
     swatches($('layerColor'), LAYER_COLORS, l.color, (c) => editLayer({ color: c }));
     swatches($('layerBg'), LAYER_COLORS, l.bg || '#ffffff', (c) => editLayer({ bg: c }));
   }
@@ -6608,6 +6611,48 @@
     }
   }
 
+  /* ---------- свои шрифты (js/fonts.js) ---------- */
+  /* куда встанет шрифт после загрузки: подпись или выбранная надпись */
+  let fontTarget = '';
+  function pickFont(target) {
+    fontTarget = target;
+    $('fileFont').click();
+  }
+  async function addFont(file) {
+    if (!file) return;
+    try {
+      const f = await MyFonts.add(file);
+      if (fontTarget === 'note') { state.note.font = f.id; syncSlotCount(); update(); }
+      else if (fontTarget === 'layer' && layerAt(selectedLayer)) editLayer({ font: f.id });
+      toast(`${t('Шрифт добавлен')}: ${f.name}. ${t('Он есть везде, где выбирают шрифт.')}`);
+    } catch {
+      toast(t('Этот файл не открылся как шрифт. Нужен TTF, OTF или WOFF.'));
+    }
+    fontTarget = '';
+  }
+  function syncMyFonts() {
+    const box = $('myFontsList');
+    box.replaceChildren();
+    MyFonts.list().forEach((f) => {
+      const row = workRow('', f.name, t('Свой шрифт'), t('Удалить'), () => MyFonts.remove(f.id));
+      row.querySelector('b').style.fontFamily = f.css;
+      box.append(row);
+    });
+  }
+  function bindFonts() {
+    $('fileFont').onchange = (e) => { addFont(e.target.files[0]); e.target.value = ''; };
+    $('myFontAdd').onclick = () => pickFont('');
+    window.addEventListener('fonts-change', () => {
+      clearMasks();
+      syncNote();
+      syncLayerTools();
+      syncMyFonts();
+      if ($('brandSheet').open) syncBrand();
+      invalidate();
+    });
+    MyFonts.load().catch(() => {});
+  }
+
   /* лёгкая отдача пальцу: прилипание, смена раздела. На iPhone браузер вибрацию не даёт, там просто тихо */
   window.tick = (ms = 8) => { try { if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(ms); } catch { /* без вибрации */ } };
 
@@ -7268,6 +7313,7 @@
     $('starterSample').onclick = () => $('startSample').click();
     bindHome();
     bindBack();
+    bindFonts();
     $('panelTipOk').onclick = () => { $('panelTip').hidden = true; };
     bindKeyboard();
     Store.get('styles').then((list) => { if (Array.isArray(list)) myStyles = list; syncStyles(); }).catch(() => syncStyles());

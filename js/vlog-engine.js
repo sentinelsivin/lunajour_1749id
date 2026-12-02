@@ -3,7 +3,8 @@
 window.VlogEngine = (function () {
   const { Timeline, Store, Render } = window;
   /* больше трёх живых видео телефоны не любят: аппаратных декодеров мало, iOS начинает выгружать вкладку */
-  const POOL = 3;
+  /* текущий клип, следующий, второй клип перехода и видео в окне поверх кадра */
+  const POOL = 4;
   const IMAGE_MAX = 1920;
   const THUMB_H = 96;
   const PRELOAD_MS = 1500;
@@ -643,12 +644,90 @@ window.VlogEngine = (function () {
     now.filter((o) => o.layer.type === 'effect').forEach((o) => drawEffect(ctx, o, t, W, H));
     now.forEach((o) => {
       if (o.layer.type === 'effect' || o.layer.type === 'voice') return;
+      if (o.layer.type === 'pip') return drawPip(ctx, o, t, W, H, o.id === calm);
       if (o.layer.img && !stickerReady(o.layer.img)) return;
       Render.drawLayers(ctx, { layers: [overlayLayer(o, t, o.id === calm)] }, assets, W, H);
     });
   }
+  /* ---------- окно поверх кадра (layer.type 'pip'): второе видео или фото ----------
+     layer.media — файл, layer.kind — video или image, layer.from — с какой мс видео начинается,
+     size — ширина окна в долях кадра, ar — высота к ширине, shape: rect, round, circle; border — белая рамка.
+     Звук окна не играет: в ролике звучит основной клип. */
+  function pipSize(l, W) {
+    const w = (l.size || 0.38) * W;
+    return { w, h: l.shape === 'circle' ? w : w * (l.ar || 1) };
+  }
+  let pipSeek = true;
+  function pipSource(l, o, t) {
+    if (l.kind === 'image') {
+      const img = images.get(l.media);
+      if (!img) { image(l.media).then((r) => r && changed()).catch(() => {}); return null; }
+      return { el: img, w: img.width, h: img.height };
+    }
+    const v = video(l.media);
+    if (!v || !v.ready) return null;
+    setClipGain(v, 0);
+    if (pipSeek && !playing) {
+      const want = ((l.from || 0) + (t - o.start)) / 1000;
+      if (Math.abs(v.el.currentTime - want) > 0.04 && !v.el.seeking) v.el.currentTime = want;
+    }
+    return { el: v.el, w: v.el.videoWidth, h: v.el.videoHeight };
+  }
+  function drawPip(ctx, o, t, W, H, calm) {
+    const l = overlayLayer(o, t, calm);
+    const src = pipSource(o.layer, o, t);
+    if (!src || !src.w) return;
+    const { w, h } = pipSize(l, W);
+    const u = Math.min(W, H) / 1080;
+    ctx.save();
+    ctx.globalAlpha *= l.opacity ?? 1;
+    ctx.translate(l.x * W, l.y * H);
+    ctx.rotate(l.rot || 0);
+    const path = () => {
+      ctx.beginPath();
+      if (l.shape === 'circle') ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+      else if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, l.shape === 'rect' ? 0 : Math.min(w, h) * 0.08);
+      else ctx.rect(-w / 2, -h / 2, w, h);
+    };
+    /* тень и рамка под окном, само окно — кадр «по заполнению» */
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = 24 * u;
+    ctx.shadowOffsetY = 6 * u;
+    path();
+    ctx.fillStyle = l.border === false ? '#000' : '#ffffff';
+    if (l.border !== false) { ctx.lineWidth = 10 * u; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+    ctx.fill();
+    ctx.restore();
+    path();
+    ctx.clip();
+    const k = Math.max(w / src.w, h / src.h);
+    ctx.drawImage(src.el, -src.w * k / 2, -src.h * k / 2, src.w * k, src.h * k);
+    ctx.restore();
+  }
+  /* видео окон, которые сейчас на экране: играют вместе с роликом, без звука */
+  function steerPips(p, t) {
+    const keep = new Set();
+    (p.overlays || []).forEach((o) => {
+      if (o.layer.type !== 'pip' || o.layer.kind !== 'video' || t < o.start || t >= o.end) return;
+      const v = video(o.layer.media);
+      if (!v) return;
+      keep.add(o.layer.media);
+      setClipGain(v, 0);
+      v.el.playbackRate = 1;
+      const want = ((o.layer.from || 0) + (t - o.start)) / 1000;
+      if (Math.abs(v.el.currentTime - want) > DRIFT_MS / 1000) v.el.currentTime = want;
+      if (v.el.paused && v.ready) v.el.play().catch(() => {});
+    });
+    return keep;
+  }
+
   /* рамка слоя на кадре: центр, размер и поворот в пикселях холста */
   function overlayBox(ctx, o, W, H) {
+    if (o.layer.type === 'pip') {
+      const { w, h } = pipSize(o.layer, W);
+      return { cx: o.layer.x * W, cy: o.layer.y * H, w, h, rot: o.layer.rot || 0 };
+    }
     const b = Render.layerBox(ctx, o.layer, assets, W, H);
     return { cx: o.layer.x * W, cy: o.layer.y * H, w: b.w, h: b.h, rot: o.layer.rot || 0 };
   }
@@ -881,7 +960,8 @@ window.VlogEngine = (function () {
         s.connect(ch.input);
         ch.output.connect(g);
       } else s.connect(g);
-      g.connect(clips);
+      /* звуковые эффекты идут мимо шины клипов: музыка под ними не приглушается */
+      g.connect(o.layer.sfx ? master : clips);
       const offset = ((o.layer.from || 0) + (begin - o.start)) / 1000;
       if (offset >= buf.duration) continue;
       s.start(c.currentTime + (begin - nowMs) / 1000, offset, (o.end - begin) / 1000);
@@ -904,8 +984,8 @@ window.VlogEngine = (function () {
 
   const now = () => (playing ? from + (audio().currentTime - t0) * 1000 : from);
 
-  function pauseVideos(except) {
-    pool.forEach((v, id) => { if (id !== except && !v.el.paused) v.el.pause(); });
+  function pauseVideos(except, keep) {
+    pool.forEach((v, id) => { if (id !== except && !(keep && keep.has(id)) && !v.el.paused) v.el.pause(); });
   }
 
   /* ---------- звук на стыках ---------- */
@@ -963,6 +1043,7 @@ window.VlogEngine = (function () {
     if (!hit) return;
     const { i, clip, local, into } = hit;
     duck(p);
+    const pips = steerPips(p, t);
     if (clip.kind === 'video') {
       const v = video(clip.media);
       if (v) {
@@ -972,8 +1053,8 @@ window.VlogEngine = (function () {
         if (Math.abs(v.el.currentTime * 1000 - local) > DRIFT_MS * clip.speed) v.el.currentTime = local / 1000;
         if (v.el.paused && v.ready) v.el.play().catch(() => {});
       }
-      pauseVideos(clip.media);
-    } else pauseVideos(null);
+      pauseVideos(clip.media, pips);
+    } else pauseVideos(null, pips);
     /* следующий клип загружаем заранее, чтобы стык был без чёрного кадра */
     const next = p.clips[i + 1];
     if (next && Timeline.len(clip) - into < PRELOAD_MS) {
