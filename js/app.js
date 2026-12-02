@@ -6529,6 +6529,88 @@
     $('worksJournal').onclick = () => { $('worksSheet').close(); openJournal(); };
   }
 
+  /* ---------- как у приложения на телефоне: кнопка «Назад», клавиатура, запись ---------- */
+  /* Системная «Назад» (Android, жест назад, кнопка браузера) закрывает по очереди: окно, меню, ролик, панель,
+     полный экран, карточку. Для этого в истории браузера всегда лежит одна лишняя запись: «Назад» съедает её,
+     мы закрываем верхнее и кладём запись снова. Если закрывать нечего (главный экран), запись не возвращается,
+     и следующее «Назад» выходит из приложения, как везде. Любое касание кладёт её обратно. */
+  let backArmed = false;
+  function armBack() {
+    if (backArmed) return;
+    backArmed = true;
+    try { history.pushState({ lunajour: true }, ''); } catch { backArmed = false; }
+  }
+  function handleBack() {
+    const dialogs = [...document.querySelectorAll('dialog[open]')];
+    if (dialogs.length) { dialogs[dialogs.length - 1].close(); return true; }
+    if (!$('keysSheet').hidden) { $('keysClose').click(); return true; }
+    if (!$('moreMenu').hidden) { setMore(false); return true; }
+    if (window.Vlog && window.Vlog.isOpen) { window.Vlog.back(); return true; }
+    const app = document.querySelector('.app');
+    if (app.classList.contains('view')) { $('expandCard').click(); return true; }
+    if (tab) { closeTool(true); return true; }
+    if (phase === 'edit') { goHome(); return true; }
+    /* камера на главном экране: выключаем её, а не выходим */
+    if (Camera.active) { Camera.stop(); resetSlots(); syncStarter(); return true; }
+    return false;
+  }
+  function bindBack() {
+    window.addEventListener('popstate', () => {
+      backArmed = false;
+      if (handleBack()) armBack();
+    });
+    document.addEventListener('pointerdown', armBack, true);
+    document.addEventListener('keydown', armBack, true);
+  }
+
+  /* Клавиатура на телефоне выезжает поверх нижней панели: поднимаем панель над ней, чтобы было видно, что печатаешь.
+     Высоту клавиатуры даёт visualViewport: видимая часть экрана становится ниже окна. */
+  const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'file', 'color'].includes(el.type)) || el.isContentEditable);
+  function syncKeyboard() {
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    const on = kb > 80 && typing(document.activeElement);
+    const root = document.documentElement;
+    root.style.setProperty('--kb', `${on ? kb : 0}px`);
+    root.classList.toggle('kb', on);
+    if (on) document.activeElement.scrollIntoView({ block: 'nearest' });
+  }
+  function bindKeyboard() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    vv.addEventListener('resize', syncKeyboard);
+    vv.addEventListener('scroll', syncKeyboard);
+    document.addEventListener('focusin', () => setTimeout(syncKeyboard, 250));
+    document.addEventListener('focusout', () => setTimeout(syncKeyboard, 50));
+  }
+
+  /* Файлы из «Поделиться» галереи: service worker сложил их в кэш и открыл приложение с ?shared.
+     Фото открываются карточкой (несколько — серией), видео — в ролике. */
+  async function takeShared() {
+    if (!/[?&]shared=/.test(location.search) || !window.caches) return;
+    try { history.replaceState(null, '', location.pathname); } catch { /* адрес просто останется */ }
+    try {
+      const cache = await caches.open('lunajour-share');
+      const files = [];
+      for (const req of await cache.keys()) {
+        const res = await cache.match(req);
+        if (res) {
+          const blob = await res.blob();
+          files.push(new File([blob], decodeURIComponent(res.headers.get('X-Name') || 'shared'), { type: blob.type || res.headers.get('Content-Type') || '' }));
+        }
+        await cache.delete(req);
+      }
+      if (!files.length) return;
+      $('resumeCard').hidden = true;
+      handleFiles(files);
+    } catch {
+      toast(t('Файлы из «Поделиться» не открылись. Выбери их в приложении.'));
+    }
+  }
+
+  /* лёгкая отдача пальцу: прилипание, смена раздела. На iPhone браузер вибрацию не даёт, там просто тихо */
+  window.tick = (ms = 8) => { try { if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(ms); } catch { /* без вибрации */ } };
+
   /* ---------- привязка событий ---------- */
   function bindEvents() {
     document.querySelectorAll('[data-bind]').forEach((el) => {
@@ -6766,7 +6848,7 @@
   const SECTIONS = [
     { id: 'photo', name: 'Фото', tabs: [['photo', 'Кадр']] },
     { id: 'color', name: 'Цвет', tabs: [['color', 'Цвет']] },
-    { id: 'fx', name: 'Эффекты', tabs: [['fx', 'Эффекты'], ['film', 'Блёстки и плёнка'], ['motif', 'Фигуры']] },
+    { id: 'fx', name: 'Эффекты', tabs: [['motif', 'Фигуры'], ['fx', 'Эффекты'], ['film', 'Блёстки и плёнка']] },
     { id: 'layout', name: 'Макет', tabs: [['collage', 'Коллаж'], ['paper', 'Бумага'], ['format', 'Размер']] },
     { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок'], ['styles', 'Мои стили']] },
   ];
@@ -6970,6 +7052,7 @@
   let toolSnap = null;
   let comparing = false;
   function setTab(next) {
+    if ((next || '') !== tab && $('panelTip')) $('panelTip').hidden = true;
     tab = next || '';
     const app = document.querySelector('.app');
     app.classList.toggle('tool-open', !!tab);
@@ -7044,7 +7127,10 @@
       if (seen.includes(name)) return;
       localStorage.setItem(TIPS_KEY, JSON.stringify([...seen, name]));
     } catch { return; }
-    toast(t(HINTS[name]));
+    /* подсказка встаёт строкой над настройками открытой панели, а не всплывает поверх карточки */
+    if (!tab) return toast(t(HINTS[name]));
+    $('panelTip').querySelector('span').textContent = t(HINTS[name]);
+    $('panelTip').hidden = false;
   }
 
   function syncAll() {
@@ -7181,6 +7267,9 @@
     $('starterCam').onclick = () => $('shutter').click();
     $('starterSample').onclick = () => $('startSample').click();
     bindHome();
+    bindBack();
+    $('panelTipOk').onclick = () => { $('panelTip').hidden = true; };
+    bindKeyboard();
     Store.get('styles').then((list) => { if (Array.isArray(list)) myStyles = list; syncStyles(); }).catch(() => syncStyles());
     Store.get('scanPresets').then((list) => { if (Array.isArray(list)) { userPresets = list; buildScanGrid(); syncScan(); } }).catch(() => {});
     markSeg($('modeSeg'), mode);
@@ -7194,6 +7283,7 @@
     if (draft && draft.slots && draftWorthKeeping(draft)) {
       if (phase === 'shoot') showResume(draft);
     }
+    takeShared();
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     if ('serviceWorker' in navigator && !local) navigator.serviceWorker.register('sw.js').catch(() => {});
   }

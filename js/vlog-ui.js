@@ -791,6 +791,9 @@ window.Vlog = (function () {
       /* стык после клипа прилипает к такту музыки (~8 px ленты) */
       const end = Timeline.starts(p)[g.i] + Timeline.len(c);
       const b = nearBeat(end, (8 * 1000) / pps);
+      /* встал на такт: короткая отдача пальцу, один раз на такт */
+      if (b != null && g.beat !== b && window.tick) window.tick(8);
+      g.beat = b;
       if (b != null && b !== end) {
         const d = (b - end) * c.speed;
         if (c.kind === 'image') Timeline.trim(p, g.i, 'out', c.out + d);
@@ -3502,6 +3505,12 @@ window.Vlog = (function () {
     $('vlogSheetClose').onclick = () => openSheet('');
     $('vlogQuality').onclick = (e) => { const b = e.target.closest('button'); if (b) { quality = Number(b.dataset.v); try { localStorage.setItem('vlog-quality', String(quality)); } catch { /* без памяти браузера */ } markQuality(); } };
     $('vlogRecord').onclick = runExport;
+    /* пока ролик записывается, закрыть вкладку или обновить её значит потерять запись: браузер переспросит */
+    window.addEventListener('beforeunload', (e) => {
+      if (!abort) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
     $('vlogCoverSet').onclick = () => { commit(() => { p.cover = { ...(p.cover || {}), at: Math.round(at) }; }); syncCover(); };
     $('vlogCoverFirst').onchange = (e) => commit(() => { p.cover = { at: coverAt(), ...(p.cover || {}), first: e.target.checked }; });
     $('vlogCoverSave').onclick = saveCover;
@@ -3624,5 +3633,14 @@ window.Vlog = (function () {
     if (open) syncAll();
   }
 
-  return { open: show, close, reset, list, get isOpen() { return open; } };
+  /* системная «Назад»: закрыть шторку, снять выбор, потом выйти из ролика */
+  function back() {
+    if (!open) return false;
+    if (sheet) { openSheet(''); return true; }
+    if (overlay() || clip() || multiOn() || join >= 0) { multi.clear(); join = -1; selectOv(''); select(-1); return true; }
+    $('vlogBack').click();
+    return true;
+  }
+
+  return { open: show, close, reset, list, back, get isOpen() { return open; } };
 })();
