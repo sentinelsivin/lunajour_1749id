@@ -24,3 +24,10 @@
   for = "/js/vendor/mediapipe/wasm/vision_wasm_internal.wasm"
   [headers.values]
     Content-Type = "application/wasm"
+
+# «Поделиться» из галереи обычно перехватывает sw.js. Если его ещё нет (первый запуск), открываем приложение, а не ошибку.
+[[redirects]]
+  from = "/share"
+  to = "/"
+  status = 303
+  force = true

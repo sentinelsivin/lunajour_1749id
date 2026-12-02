@@ -1454,3 +1454,12 @@ button.vlog-title svg { flex: none; opacity: .6; }
   .vlog-tools button { flex: 1 1 0; min-width: 0; padding: 6px 0; font-size: 10px; letter-spacing: -.01em; }
   .vlog-tools button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ---------- как у приложения: без перезагрузки свайпом и «резинки», панель над клавиатурой ---------- */
+html, body { overscroll-behavior: none; }
+.kb .dock, .kb #vlogSide { transform: translateY(calc(-1 * var(--kb, 0px))); transition: transform .18s ease-out; }
+/* подсказка при первом открытии раздела: строка над настройками, закрывается «Понятно» */
+.panel-tip { flex: none; display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px; background: rgb(49 113 198 / .14); color: var(--bone); font-size: 13px; line-height: 1.35; }
+.panel-tip[hidden] { display: none; }
+.panel-tip span { flex: 1; min-width: 0; }
+.app:not(.tool-open) .panel-tip { display: none; }

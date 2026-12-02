@@ -1853,6 +1853,8 @@ window.I18n = (function () {
     'Карточка стала роликом: её оформление надето на клипы. Музыка — в «Звук», надписи — в «Декор».': 'The card is now a video with its design on the clips. Music is in Sound, text in Decor.',
     'Ролик начат. Музыка — в «Звук», надписи — в «Декор».': 'Video started. Music is in Sound, text in Decor.',
     'Главный экран': 'Home screen',
+    'Понятно': 'Got it',
+    'Файлы из «Поделиться» не открылись. Выбери их в приложении.': 'Shared files did not open. Pick them in the app.',
   };
 
   const KEY = 'lunajour-lang';
