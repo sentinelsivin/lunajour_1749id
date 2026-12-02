@@ -1973,6 +1973,10 @@ window.I18n = (function () {
     '↕ по центру': '↕ center',
     'По центру карточки по горизонтали': 'Center on the card horizontally',
     'По центру карточки по вертикали': 'Center on the card vertically',
+    'Кружево с розами': 'Rose lace',
+    'Шантильи': 'Chantilly',
+    'Гипюр': 'Guipure',
+    'Кружевная сетка': 'Lace trellis',
   };
 
   const KEY = 'lunajour-lang';
