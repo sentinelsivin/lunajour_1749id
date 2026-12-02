@@ -87,7 +87,7 @@
     const get = (k) => (entries.find(([key]) => key === k) || [])[1];
     const vlogs = get('vlogs');
     return {
-      card: !!get('draft'),
+      cards: Array.isArray(get('cards')) ? get('cards').length : get('draft') ? 1 : 0,
       vlogs: vlogs && Array.isArray(vlogs.list) ? vlogs.list.filter((x) => x.clips).length : 0,
       journal: Array.isArray(get('journal')) ? get('journal').length : 0,
       styles: Array.isArray(get('styles')) ? get('styles').length : 0,

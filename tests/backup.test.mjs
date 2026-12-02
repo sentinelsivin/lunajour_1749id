@@ -53,11 +53,11 @@ test('чужой, пустой или обрезанный файл не отк�
 
 test('что в копии: ролики с клипами, дневник, стили, звуки, шрифты', () => {
   const s = Backup.summary([
-    ['draft', {}],
+    ['cards', [{ id: 'a' }, { id: 'b' }]],
     ['vlogs', { list: [{ clips: 3 }, { clips: 0 }, { clips: 1 }] }],
     ['journal', [{}, {}]],
     ['styles', [{}]],
     ['sounds', []],
   ]);
-  assert.deepEqual(s, { card: true, vlogs: 2, journal: 2, styles: 1, sounds: 0, fonts: 0 });
+  assert.deepEqual(s, { cards: 2, vlogs: 2, journal: 2, styles: 1, sounds: 0, fonts: 0 });
 });

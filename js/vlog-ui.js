@@ -1300,13 +1300,13 @@ window.Vlog = (function () {
     'g-edit': ['auto', 'trans'],
     'g-clip': ['frame', 'speed', 'dur'],
     'g-look': ['look'],
-    'g-fx': ['fx', 'shape', 'scan', 'fxtime'],
+    'g-fx': ['shape', 'fx', 'scan', 'fxtime'],
     'g-dress': ['format', 'card', 'layout', 'pip'],
     'g-decor': ['textadd', 'stickers', 'subs'],
     'g-sound': ['music', 'sounds', 'voice', 'vol'],
   };
   const SECTION_ORDER = ['g-edit', 'g-clip', 'g-look', 'g-fx', 'g-dress', 'g-decor', 'g-sound'];
-  const groupLast = { 'g-edit': 'auto', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'fx', 'g-dress': 'card', 'g-decor': 'textadd', 'g-sound': 'music' };
+  const groupLast = { 'g-edit': 'auto', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'shape', 'g-dress': 'card', 'g-decor': 'textadd', 'g-sound': 'music' };
   const GROUP_NAMES = { 'g-edit': 'Монтаж', 'g-clip': 'Клип', 'g-look': 'Цвет', 'g-fx': 'Эффекты', 'g-dress': 'Макет', 'g-decor': 'Декор', 'g-sound': 'Звук' };
   const GROUP_ICONS = { 'g-edit': 'split', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'fx', 'g-dress': 'layout', 'g-decor': 'stickers', 'g-sound': 'music' };
   const groupOf = (id) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(id)) || '';
@@ -1621,7 +1621,7 @@ window.Vlog = (function () {
 
   /* ---------- шторка настроек ---------- */
   const SHEETS = {
-    music: 'Музыка', format: 'Формат', frame: 'Кадр', card: 'Карточка', layout: 'Макет', look: 'Цвет', fx: 'Эффект', scan: 'Сканер', shape: 'Фигура', speed: 'Скорость', vol: 'Звук клипа', dur: 'Длина показа', project: 'Влог',
+    music: 'Музыка', format: 'Формат', frame: 'Кадр', card: 'Карточка', layout: 'Коллаж', look: 'Цвет', fx: 'Эффект', scan: 'Сканер', shape: 'Фигура', speed: 'Скорость', vol: 'Звук клипа', dur: 'Длина показа', project: 'Влог',
     projects: 'Мои влоги', subs: 'Субтитры', voice: 'Озвучка', voicevol: 'Голос', auto: 'Собрать', textadd: 'Текст', fxtime: 'Эффект на время', sounds: 'Звуки', pip: 'Окно поверх', pipstyle: 'Окно', text: 'Текст', stickers: 'Стикеры', ovfx: 'Эффект на время', ovscan: 'Сканер на время', style: 'Вид стикера', anim: 'Появление', trans: 'Переход',
   };
   /* стык ближе всего к указателю: на просмотре и на ленте видно, какой переход меняется */
@@ -2673,8 +2673,8 @@ window.Vlog = (function () {
     body.append(grid);
     if (c.card) body.append(toAll('Ко всем клипам', () => p.clips.forEach((x) => { x.card = JSON.parse(JSON.stringify(c.card)); x.cardId = c.cardId; })));
     body.append(el('p', 'hint', t(myStyles.length || now
-      ? 'Клип играет внутри карточки: бумага, фигуры, коллаж, эффекты и подпись из редактора. Свой стиль сохраняется в редакторе: «Декор» → «Мои стили».'
-      : 'Оформи карточку в редакторе и сохрани её как стиль («Декор» → «Мои стили»): здесь клип заиграет внутри неё.')));
+      ? 'Клип играет внутри карточки: бумага, фигуры, коллаж, эффекты и подпись из редактора. Свой стиль сохраняется в редакторе карточки: меню ⋯ → «Мои стили».'
+      : 'Оформи карточку в редакторе и сохрани её как стиль (меню ⋯ → «Мои стили»): здесь клип заиграет внутри неё.')));
   }
 
   /* кадр клипа: как вписать, масштаб, движение фото; сдвиг — пальцем по просмотру */
