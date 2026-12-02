@@ -89,6 +89,7 @@
           </div>
         </div>
         <button class="btn" id="keysBtn" type="button">Клавиши</button>
+        <button class="btn" id="backupBtn" type="button">Резервная копия всего</button>
         <button class="btn" id="memoryBtn" type="button">Память на устройстве</button>
   </div>
 
@@ -825,6 +826,24 @@
     <p class="hint">Сначала эта карточка, дальше сохранённые раньше. Профиль показывает середину 3:4. Старые посты можно добавить скриншотами.</p>
   </div>
 </dialog>
+<dialog class="sheet" id="backupSheet" aria-labelledby="backupTitle">
+  <div class="sheet-head">
+    <h2 id="backupTitle">Резервная копия</h2>
+    <button class="btn small primary" id="backupClose" type="button">Готово</button>
+  </div>
+  <div class="sheet-body">
+    <p class="hint" id="backupLast"></p>
+    <button class="btn primary" id="backupSave" type="button">Сохранить всё одним файлом</button>
+    <p class="hint">В файл .lunajour попадает всё: карточка, стили, дневник, ролики вместе с клипами, мои звуки и шрифты, свои шаблоны цвета и настройки. Его можно открыть на этом или другом устройстве. Ролики с длинными видео дают большой файл.</p>
+    <button class="btn" id="backupOpen" type="button">Восстановить из файла</button>
+    <div class="group" id="backupFound" hidden>
+      <p id="backupWhat"></p>
+      <button class="btn" id="backupApply" type="button">Заменить всё на копию</button>
+      <p class="hint">Всё, что сейчас в приложении на этом устройстве, заменится содержимым копии. Если здесь есть нужное, сначала сохрани копию и его.</p>
+    </div>
+    <p class="hint" id="backupStatus" role="status"></p>
+  </div>
+</dialog>
 <dialog class="sheet" id="worksSheet" aria-labelledby="worksTitle">
   <div class="sheet-head">
     <h2 id="worksTitle">Мои работы</h2>
@@ -946,6 +965,7 @@
 <input id="fileMask" type="file" accept="image/*" hidden>
 <input id="fileSticker" type="file" accept="image/*" multiple hidden>
 <input id="fileCube" type="file" accept=".cube" multiple hidden>
+<input id="fileBackup" type="file" accept=".lunajour,application/octet-stream" hidden>
 <input id="fileFont" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
 
 <script src="js/i18n.js"></script>
@@ -961,6 +981,7 @@
 <script src="js/store.js"></script>
 <script src="js/fonts.js"></script>
 <script src="js/sounds.js"></script>
+<script src="js/backup.js"></script>
 <script src="js/journal.js"></script>
 <script src="js/variants.js"></script>
 <script src="js/print.js"></script>
