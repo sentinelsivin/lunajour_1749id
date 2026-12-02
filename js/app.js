@@ -3,7 +3,7 @@
   const { CATEGORIES, MOTIFS, SYMBOLS, DEMO_PIECES, WORD_FONTS, ORBIT_STYLES, makeRng, byId } = window.Motifs;
   const Render = window.Render;
   const { RATIOS, PAPERS, FONTS, renderCard, sampleScene, layout, slotFrame, canvas, clearMasks, paintPaper, drawCover, luminance } = window.Render;
-  const { Camera, Export, Store, Templates, I18n, Collages, Scanner } = window;
+  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print, Live } = window;
   const { t } = I18n;
 
   const $ = (id) => document.getElementById(id);
@@ -15,7 +15,10 @@
   const MOODS =['warm', 'calm', 'funny', 'miss you', 'yay', 'sleepy'];
 
   const today = () => new Date().toLocaleDateString('sv-SE');
+  /* номер карточки: та же карточка, сохранённая ещё раз, заменяет свою запись в дневнике */
+  const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const defaults = () => ({
+    cid: newCid(),
     /* новая карточка: фото на весь лист и без фигуры; фигуру и бумагу добавляют сами */
     motif: 'none', seed: 7, size: 1, density: 1, ghost: 0, scatter: false, effect: 'none', word: '', wordFont: WORD_FONTS[0].id,
     pieces: [],
@@ -30,12 +33,12 @@
       tsC: '#1f6f78', tsA: 0, thC: '#ffb680', thA: 0, stC: '#e1d3b3', stA: 0, lut: '', lutA: 100, lkA: 0, lkC: '#ff9a2e', lkS: 'right', spA: 0, spT: 'rays', spS: 1, spC: '#ffffff', fl: 0, ds: '', dsD: '', dsC: '#ff8a1f',
       look: '', mix: 1,
     },
-    note: { title: '', place: '', date: today(), showDate: false, size: 'm', mood: '', font: 'sexsmith', color: 'auto' },
+    note: { title: '', place: '', date: today(), showDate: false, moon: false, size: 'm', mood: '', font: 'sexsmith', color: 'auto' },
     /* что делаем: картинку или ролик. motion: длина ролика (с), смена фото серии (с), музыка, её начало (с) и громкость */
     out: 'photo',
     /* мой ник на этой карточке: true, false или не задан (тогда как в «Моём наборе») */
     sign: null,
-    motion: { dur: 5, per: 0.6, track: '', mStart: 0, mVol: 80, wipe: false, txt: '', txtAt: 0.5, txtGap: 0.7, txtAll: false },
+    motion: { dur: 5, per: 0.6, track: '', mStart: 0, mVol: 80, wipe: false, txt: '', txtAt: 0.5, txtGap: 0.7, txtAll: false, live: '' },
   });
 
   let state = defaults();
@@ -87,6 +90,7 @@
       if (items.length) own = [...items, ...spare];
     }
     state.collage = id;
+    if (id !== 'calendar') delete state.calDays;
     selectedMark = -1;
     const tpl = collageTpl();
     if (!tpl && own.length > 1 && mode !== 'booth') {
@@ -247,6 +251,8 @@
         /* от варианта может зависеть число снимков, например у листа марок: записываем их для отмены */
         bankBefore();
         state.tints = { ...state.tints, [id]: options };
+        /* число снимков в календаре выбрали сами: дни из дневника больше не держат фото */
+        if (id === 'calendar' && item.key === 'count') delete state.calDays;
         syncSlotCount();
         bankAfter();
         syncCollages();
@@ -376,7 +382,7 @@
   const videoOut = () => state.out === 'video' && phase === 'edit';
   const seriesOn = () => !!series && series.items.length > 1 && !collageTpl();
   /* что вообще шевелится в ролике; если ничего, превью не перерисовывается зря */
-  const livePreview = () => Number(state.adjust.spA) > 0 || Effects.animates(state) || Scanner.animates(state) || seriesOn() || isMoving() || !!state.motion.wipe || !!state.motion.txt;
+  const livePreview = () => Number(state.adjust.spA) > 0 || Effects.animates(state) || Scanner.animates(state) || seriesOn() || isMoving() || !!state.motion.wipe || !!state.motion.txt || !!state.motion.live;
   /* пока открыта «Подпись» или «Стикеры», надписи видны целиком: их же правят */
   const previewState = () => (state.motion.txt && ['note', 'layers'].includes(tab) ? { ...state, motion: { ...state.motion, txt: '' } } : state);
   /* фото серии сменяются по кругу; пока открыт «Кадр», стоит то фото, которое двигают */
@@ -467,6 +473,14 @@
     $('musicStartField').hidden = m.track !== 'file';
     if (m.track === 'file') Music.duration('file').then((d) => { if (d) $('musicStart').max = String(Math.max(0, Math.floor(d - 1))); }).catch(() => {});
     $('motPerField').hidden = !seriesOn();
+    const live = $('liveKind');
+    live.replaceChildren();
+    Live.KINDS.forEach(([v, name]) => chip(live, t(name), (m.live || '') === v, () => {
+      state.motion = { ...state.motion, live: v };
+      syncMotion();
+      update();
+      startPreviewSoft();
+    }));
     const kinds = $('txtKind');
     kinds.replaceChildren();
     [['', 'Сразу'], ['type', 'Печатается'], ['fade', 'Проявляется'], ['rise', 'Выезжает'], ['pop', 'Выпрыгивает']].forEach(([v, name]) => chip(kinds, t(name), (m.txt || '') === v, () => {
@@ -817,7 +831,8 @@
     finishReshoot();
     syncSeries();
     scheduleDraft();
-    offerStyles();
+    if (promptPending) applyPrompt();
+    else offerStyles();
   }
 
   function resetSlots() {
@@ -1174,6 +1189,8 @@
   }
 
   async function restoreDraft(draft) {
+    /* продолжаем черновик: задание дня, нажатое до этого, к нему не относится */
+    promptPending = null;
     state = { ...defaults(), ...draft.state };
     state.note = { ...defaults().note, ...draft.state.note };
     state.fx = { ...defaults().fx, ...(draft.state.fx || {}) };
@@ -1613,6 +1630,7 @@
       /* на телефоне все карточки уходят в меню «Поделиться» разом, на компьютере загрузками по очереди */
       const how = await deliver(blobs, blobs.map((b, k) => `lunajour-${stamp}-${String(k + 1).padStart(2, '0')}.${Export.extension(b)}`));
       status.textContent = how === 'cancelled' ? '' : `${t('Сохранено карточек')}: ${blobs.length}`;
+      if (how !== 'cancelled') recordJournal(series.items.map((it) => snapCard([it])));
     } catch {
       status.textContent = t('Не получилось сохранить серию.');
     }
@@ -2250,7 +2268,7 @@
       menu.hidden = !on;
       btn.setAttribute('aria-expanded', String(on));
       btn.classList.toggle('primary', on);
-      if (on) syncStyles();
+      if (on) { syncStyles(); syncMoreExtras(); }
     };
     btn.onclick = () => setMore(menu.hidden);
     /* нажатие мимо меню закрывает его */
@@ -2289,6 +2307,8 @@
     s.fx2 = { ...s.fx2, boxes: [], brush: [] };
     s.scan = { ...s.scan, boxes: [] };
     delete s.note.date;
+    delete s.calDays;
+    delete s.cid;
     delete s.pv;
     return s;
   }
@@ -2316,6 +2336,7 @@
     /* свои картинки-стикеры остаются на карточке */
     next.layers = [...state.layers.filter((l) => l.img), ...(s.layers || [])];
     next.pv = state.pv;
+    next.cid = state.cid;
     const collage = next.collage;
     next.collage = state.collage;
     state = next;
@@ -2380,7 +2401,7 @@
   function resetCard() {
     bankBefore();
     const had = state.collage;
-    state = { ...defaults(), ratio: state.ratio, collage: had, pv: state.pv };
+    state = { ...defaults(), ratio: state.ratio, collage: had, pv: state.pv, cid: state.cid };
     selectedLayer = -1;
     multiMode = false;
     multi = new Set();
@@ -3003,8 +3024,14 @@
     $('noteOffText').textContent = `${t('В шаблоне')} «${t(tpl.name)}» ${t('подпись не печатается.')} ${t(tpl.fields ? 'Текст этого шаблона задаётся в «Макете».' : 'Чтобы была подпись, выбери другой шаблон или обычную карточку.')}`;
     $('noteOffGo').textContent = t(tpl.fields ? 'Открыть текст шаблона' : 'Открыть «Макет»');
   }
+  function syncMoonName() {
+    const ph = state.note.moon ? Moon.phase(state.note.date) : null;
+    $('noteMoonName').textContent = ph ? moonText(state.note.date) : '';
+    $('noteMoonName').hidden = !ph;
+  }
   function syncNote() {
     syncNoteOff();
+    syncMoonName();
     const moods = $('moodChips');
     moods.replaceChildren();
     MOODS.forEach((m) => chip(moods, m, m === state.note.mood, () => {
@@ -3552,6 +3579,17 @@
     };
     $('markFind').onclick = findPeople;
     $('collageShuffle').onclick = () => {
+      /* календарь из дневника: фото стоят в свои дни; «Перемешать» отпускает их на случайные дни */
+      if (state.collage === 'calendar' && state.calDays) {
+        bankBefore();
+        delete state.calDays;
+        syncSlotCount();
+        bankAfter();
+        syncCollages();
+        update();
+        toast(t('Фото больше не привязаны к своим дням.'), { label: t('Отменить'), run: undo });
+        return;
+      }
       if (state.collage === 'moodboard') {
         const filled = slots.map((slot, i) => hasPhoto(slot) ? i : -1).filter((i) => i >= 0);
         if (!filled.length) {
@@ -6084,7 +6122,7 @@
       const stamp = Date.now();
       const how = await deliver(blobs, blobs.map((b, k) => `lunajour-${stamp}-slide-${String(k + 1).padStart(2, '0')}.png`));
       status.textContent = how === 'cancelled' ? '' : `${t('Сохранено слайдов')}: ${blobs.length}`;
-      if (how !== 'cancelled') addToFeed();
+      if (how !== 'cancelled') { addToFeed(); recordJournal([snapCard(slots)]); }
     } catch {
       status.textContent = t('Не получилось сохранить карусель.');
     }
@@ -6099,7 +6137,7 @@
       if (state.adjust && state.adjust.lut) await Render.loadLut(state.adjust.lut);
       const blob = await make();
       const how = await deliver([blob], [`lunajour-${label}-${Date.now()}.${Export.extension(blob)}`]);
-      if (how !== 'cancelled') addToFeed();
+      if (how !== 'cancelled') { addToFeed(); recordJournal([snapCard(slots)]); }
       status.textContent = how === 'shared' ? t('Готово. Если в меню выбрано «Сохранить изображение», карточка уже в «Фото».') : how === 'cancelled' ? '' : t('Файл сохранён в загрузки.');
     } catch {
       status.textContent = t(label === 'video' ? 'Этот браузер не умеет записывать видео. Сохрани карточку как картинку.' : 'Не получилось сохранить карточку.');
@@ -6117,6 +6155,420 @@
     } catch (err) {
       if (err.name !== 'AbortError') $('exportStatus').textContent = t('Не получилось поделиться. Сохрани файл и отправь его вручную.');
     }
+  }
+
+  /* ---------- дневник: сохранённые карточки по дням месяца (чистые помощники в js/journal.js) ---------- */
+  /* После каждого сохранения карточка встаёт в день из «Подписи»: картинка 1080 по ширине и миниатюра.
+     Та же карточка с тем же фото заменяет свою запись, поэтому повторное сохранение не плодит дубли. */
+  let journal = [];
+  let journalMonth = Journal.monthOf(today());
+  let journalDay = 0;
+  let journalPick = '';
+  let journalUrl = '';
+  const JOURNAL_OFF = 'lunajour-journal-off';
+  const journalOn = () => { try { return localStorage.getItem(JOURNAL_OFF) !== '1'; } catch { return true; } };
+  const jrKey = (id) => `jr-${id}`;
+  const isoDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  const jpegOf = (c, q = 0.9) => new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+  /* фото карточки для отпечатка: файл по размеру и типу, у примера просто его вид */
+  const photoSig = (list) => list.map((sl) => (sl && sl.src ? (sl.src.blob ? `${sl.src.blob.size}:${sl.src.blob.type}` : sl.src.kind) : '-')).join('|');
+  const snapCard = (list) => ({ s: JSON.parse(JSON.stringify(state)), slots: cloneSlots(list) });
+  async function recordJournal(cards) {
+    if (!journalOn()) return;
+    let added = 0;
+    try {
+      for (const one of cards) {
+        /* пример без своих фото в дневник не идёт */
+        if (!one.slots.some(hasPhoto)) continue;
+        const [W, H] = RATIOS[one.s.ratio];
+        const c = canvas(1080, Math.round((1080 * H) / W));
+        if (one.s.adjust && one.s.adjust.lut) await Render.loadLut(one.s.adjust.lut).catch(() => {});
+        renderCard(c.getContext('2d'), one.s, one.slots, assets);
+        const blob = await jpegOf(c);
+        if (!blob) continue;
+        const th = canvas(240, Math.round((240 * c.height) / c.width));
+        th.getContext('2d').drawImage(c, 0, 0, th.width, th.height);
+        const entry = {
+          id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+          sig: `${one.s.cid}|${photoSig(one.slots)}`,
+          date: isoDay(one.s.note.date) ? one.s.note.date : today(),
+          at: Date.now(),
+          mood: one.s.note.mood || '',
+          title: one.s.note.title === SAMPLE_TITLE ? '' : one.s.note.title || '',
+          thumb: th.toDataURL('image/jpeg', 0.8),
+        };
+        const res = Journal.add(journal, entry);
+        if (!(await Store.set(jrKey(res.replaced || entry.id), blob))) return;
+        journal = res.list;
+        res.dropped.forEach((id) => Store.del(jrKey(id)));
+        added++;
+      }
+      if (!added) return;
+      await Store.set('journal', journal);
+      if ($('journalSheet').open) syncJournal();
+      let told = true;
+      try { told = localStorage.getItem('lunajour-journal-told') === '1'; localStorage.setItem('lunajour-journal-told', '1'); } catch { /* подсказка просто повторится */ }
+      if (!told) setTimeout(() => toast(t('Карточка встала в дневник, в день из «Подписи».'), { label: t('Открыть дневник'), run: openJournal }), 3500);
+    } catch { /* дневник не главное: файл уже сохранён */ }
+  }
+
+  const locale = () => (I18n.lang === 'en' ? 'en-GB' : 'ru-RU');
+  function monthName(key) {
+    const [y, m] = key.split('-').map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+  }
+  function dayName(iso) {
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+  }
+  function moonIcon(iso, size) {
+    const c = canvas(size * 2, size * 2);
+    const ph = Moon.phase(iso);
+    if (!ph) return c;
+    const x = c.getContext('2d');
+    Moon.draw(x, size, size, size - 1.5, ph.p, '#f6f1dc', 'rgba(140,140,140,.35)');
+    /* тонкий контур: полная луна видна и на светлой клетке */
+    x.strokeStyle = 'rgba(120,120,120,.7)';
+    x.lineWidth = 1;
+    x.beginPath();
+    x.arc(size, size, size - 1.5, 0, Math.PI * 2);
+    x.stroke();
+    return c;
+  }
+  const moonText = (iso) => {
+    const ph = Moon.phase(iso);
+    return ph ? `${t(ph.name)}, ${t('освещено')} ${Math.round(ph.lit * 100)}%` : '';
+  };
+  function syncJournal() {
+    const key = journalMonth;
+    const G = Journal.monthGrid(key);
+    const days = Journal.byDay(journal, key);
+    const now = today();
+    const p = Journal.promptFor(now);
+    $('journalPrompt').replaceChildren();
+    const head = document.createElement('b');
+    head.textContent = `${t('Задание дня')}:`;
+    $('journalPrompt').append(head, `${t(p.text)}. ${t('Луна сегодня')}: ${moonText(now).toLowerCase()}.`);
+    $('journalMonth').textContent = monthName(key);
+    $('journalNext').disabled = key >= Journal.monthOf(now);
+    const grid = $('journalGrid');
+    grid.replaceChildren();
+    for (let k = 0; k < 7; k++) {
+      const wd = document.createElement('span');
+      wd.className = 'wd';
+      /* 1 января 2024 года — понедельник */
+      wd.textContent = new Date(2024, 0, 1 + k).toLocaleDateString(locale(), { weekday: 'short' });
+      grid.append(wd);
+    }
+    for (let k = 0; k < G.offset; k++) {
+      const blank = document.createElement('span');
+      blank.className = 'journal-day blank';
+      grid.append(blank);
+    }
+    for (let d = 1; d <= G.days; d++) {
+      const iso = `${key}-${String(d).padStart(2, '0')}`;
+      const list = days.get(d);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'journal-day';
+      b.classList.toggle('has', !!list);
+      b.classList.toggle('today', iso === now);
+      b.classList.toggle('on', d === journalDay);
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = String(d);
+      b.append(n, moonIcon(iso, 12));
+      if (list) {
+        b.style.backgroundImage = `url("${list[0].thumb}")`;
+        if (list[0].mood) {
+          const m = document.createElement('span');
+          m.className = 'm';
+          m.textContent = list[0].mood;
+          b.append(m);
+        }
+      }
+      const name = `${dayName(iso)}. ${moonText(iso)}`;
+      b.title = list ? `${name}. ${t('Карточек')}: ${list.length}` : name;
+      b.setAttribute('aria-label', b.title);
+      b.onclick = () => {
+        if (!list) { toast(name); return; }
+        journalDay = journalDay === d ? 0 : d;
+        journalPick = journalDay ? list[0].id : '';
+        syncJournal();
+      };
+      grid.append(b);
+    }
+    const count = [...days.values()].reduce((s, l) => s + l.length, 0);
+    $('journalStats').textContent = count ? `${t('Карточек за месяц')}: ${count}, ${t('дней с карточкой')}: ${days.size}.` : '';
+    $('journalStats').hidden = !count;
+    const moods = $('journalMoods');
+    moods.replaceChildren();
+    Journal.moods(journal, key).forEach(([m, k]) => { chip(moods, `${m} ×${k}`, false, () => {}).tabIndex = -1; });
+    $('journalEmpty').hidden = days.size > 0;
+    $('journalCollage').hidden = !days.size;
+    $('journalZine').hidden = !days.size;
+    $('journalOn').checked = journalOn();
+    syncJournalView(days);
+  }
+  async function syncJournalView(days) {
+    const list = journalDay ? days.get(journalDay) : null;
+    const view = $('journalView');
+    if (!list) { view.hidden = true; return; }
+    const entry = list.find((e) => e.id === journalPick) || list[0];
+    journalPick = entry.id;
+    view.hidden = false;
+    const strip = $('journalStrip');
+    strip.replaceChildren();
+    if (list.length > 1) {
+      list.forEach((e) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.backgroundImage = `url("${e.thumb}")`;
+        b.classList.toggle('on', e.id === entry.id);
+        b.setAttribute('aria-label', e.title || dayName(e.date));
+        b.onclick = () => { journalPick = e.id; syncJournalView(days); };
+        strip.append(b);
+      });
+    }
+    $('journalMeta').textContent = [dayName(entry.date), entry.title, entry.mood, moonText(entry.date)].filter(Boolean).join(' · ');
+    /* сначала миниатюра, потом полная картинка из памяти */
+    const img = $('journalImg');
+    img.src = entry.thumb;
+    const blob = await Store.get(jrKey(entry.id));
+    if (journalPick !== entry.id || !blob) return;
+    if (journalUrl) URL.revokeObjectURL(journalUrl);
+    journalUrl = URL.createObjectURL(blob);
+    img.src = journalUrl;
+  }
+  function openJournal() {
+    setMore(false);
+    journalMonth = Journal.monthOf(today());
+    journalDay = 0;
+    syncJournal();
+    $('journalSheet').showModal();
+  }
+  async function deleteJournalEntry() {
+    const entry = journal.find((e) => e.id === journalPick);
+    if (!entry) return;
+    const blob = await Store.get(jrKey(entry.id));
+    journal = journal.filter((e) => e !== entry);
+    await Store.del(jrKey(entry.id));
+    await Store.set('journal', journal);
+    journalPick = '';
+    syncJournal();
+    toast(t('Карточка убрана из дневника.'), {
+      label: t('Вернуть'),
+      run: async () => {
+        if (blob) await Store.set(jrKey(entry.id), blob);
+        journal = [entry, ...journal].sort((a, b) => (b.at || 0) - (a.at || 0));
+        await Store.set('journal', journal);
+        if ($('journalSheet').open) syncJournal();
+      },
+    });
+  }
+  /* картинки месяца по одной на день; если их больше, чем надо, берём ровно по месяцу */
+  async function journalImages(max) {
+    let rec = Journal.recap(journal, journalMonth);
+    if (max && rec.length > max) rec = Array.from({ length: max }, (_, i) => rec[Math.round((i * (rec.length - 1)) / (max - 1))]);
+    const out = [];
+    for (const r of rec) {
+      try {
+        const blob = await Store.get(jrKey(r.entry.id));
+        if (blob) out.push({ day: r.day, src: await imageSrc(blob) });
+      } catch { /* испорченная картинка просто не войдёт */ }
+    }
+    return out;
+  }
+  /* Итог месяца: коллаж «Календарь», каждая карточка в свой день. Текущая карточка меняется, «Отменить» вернёт её. */
+  async function journalCollage() {
+    const btn = $('journalCollage');
+    btn.disabled = true;
+    const items = await journalImages(0);
+    btn.disabled = false;
+    if (!items.length) { toast(t('Картинки дневника не открылись.')) ; return; }
+    $('journalSheet').close();
+    const wasEdit = phase === 'edit';
+    /* живая камера заняла бы первую ячейку календаря */
+    if (!wasEdit) Camera.stop();
+    bankBefore();
+    series = null;
+    spare = [];
+    slots = items.map((it) => newSlot(it.src));
+    state.note = { ...state.note, date: Journal.monthOf(state.note.date) === journalMonth ? state.note.date : `${journalMonth}-01` };
+    /* заголовок календаря берётся из подписи: подпись прежней карточки ему не подходит, пусть будет «месяц dump» */
+    state.note = { ...state.note, title: '' };
+    state.calDays = items.map((it) => it.day);
+    state.tints = { ...state.tints, calendar: { ...(state.tints.calendar || {}), bg: 'none' } };
+    state.collage = '';
+    activeSlot = 0;
+    setCollage('calendar');
+    bankAfter();
+    if (!wasEdit) goEdit();
+    syncAll();
+    update();
+    const text = `${t('Месяц собран')}: ${items.length}. ${t('Вид календаря и цвета в «Макете».')}`;
+    if (wasEdit) toast(text, { label: t('Отменить'), run: undo });
+    else toast(text);
+  }
+  async function journalZine() {
+    const btn = $('journalZine');
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = t('Собираю зин…');
+    try {
+      const items = await journalImages(8);
+      await document.fonts.load('400 80px "Yeseva One"').catch(() => {});
+      const moods = Journal.moods(journal, journalMonth).slice(0, 3).map(([m]) => m);
+      const sheet = Print.zine({
+        cover: items[0] && items[0].src.el,
+        pages: items.slice(1).map((it) => it.src.el),
+        title: monthName(journalMonth),
+        sub: moods.join(' · '),
+        font: '"Yeseva One", Georgia, serif',
+      });
+      const blob = await jpegOf(sheet, 0.92);
+      await deliver([blob], [`lunajour-zine-${journalMonth}.jpg`]);
+    } catch {
+      toast(t('Не получилось собрать зин.'));
+    }
+    btn.textContent = label;
+    btn.disabled = false;
+  }
+  function bindJournal() {
+    $('journalBtn').onclick = openJournal;
+    $('journalClose').onclick = () => $('journalSheet').close();
+    $('journalPrev').onclick = () => { journalMonth = Journal.shiftMonth(journalMonth, -1); journalDay = 0; syncJournal(); };
+    $('journalNext').onclick = () => { journalMonth = Journal.shiftMonth(journalMonth, 1); journalDay = 0; syncJournal(); };
+    $('journalDel').onclick = deleteJournalEntry;
+    $('journalSave').onclick = async () => {
+      const entry = journal.find((e) => e.id === journalPick);
+      const blob = entry && (await Store.get(jrKey(entry.id)));
+      if (blob) deliver([blob], [`lunajour-${entry.date}.jpg`]);
+    };
+    $('journalCollage').onclick = journalCollage;
+    $('journalZine').onclick = journalZine;
+    $('journalOn').onchange = (e) => {
+      try { localStorage.setItem(JOURNAL_OFF, e.target.checked ? '0' : '1'); } catch { /* выбор действует до перезагрузки */ }
+    };
+    $('journalSheet').addEventListener('close', () => { if (journalUrl) { URL.revokeObjectURL(journalUrl); journalUrl = ''; } });
+    Store.get('journal').then((list) => { if (Array.isArray(list)) journal = list; }).catch(() => {});
+  }
+
+  /* ---------- задание дня на стартовом экране: фигура и бумага подбираются сами ---------- */
+  let promptPending = null;
+  function syncPrompt() {
+    $('promptText').textContent = t(Journal.promptFor(today()).text);
+  }
+  function applyPrompt() {
+    const p = promptPending;
+    promptPending = null;
+    if (!p || collageTpl()) return;
+    state.motif = p.motif;
+    state.paper = p.paper;
+    category = byId(p.motif).cat;
+    syncAll();
+    update();
+    resetHistory();
+    toast(`${t('Задание дня')}: ${t(p.text)}. ${t('Фигура и бумага уже подобраны, их можно поменять.')}`);
+  }
+
+  /* ---------- варианты: девять оформлений этого фото на выбор (js/variants.js) ---------- */
+  let variantSeed = 1;
+  let variantJob = 0;
+  function variantState(v) {
+    const s = JSON.parse(JSON.stringify(state));
+    if (v.motif) { s.motif = v.motif; s.seed = v.seed; }
+    s.paper = v.paper;
+    s.paperColor = v.paperColor;
+    const look = v.look ? lookById(v.look) : null;
+    s.adjust = look ? lookAdjust(look, 1) : { ...defaults().adjust };
+    return s;
+  }
+  async function drawVariants() {
+    const job = ++variantJob;
+    const grid = $('variantGrid');
+    grid.replaceChildren();
+    const list = Variants.make(9, variantSeed, { motifs: MOTIFS, papers: PAPERS, looks: Render.LOOKS, colors: PAPER_COLORS, collage: !!collageTpl() });
+    const [W, H] = RATIOS[state.ratio];
+    const w = 240;
+    const h = Math.round((w * H) / W);
+    const cells = list.map((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', `${t('Вариант')} ${i + 1}`);
+      const c = canvas(w, h);
+      b.append(c);
+      b.onclick = () => applyVariant(v);
+      grid.append(b);
+      return [v, c];
+    });
+    for (const [v, c] of cells) {
+      /* по одному, чтобы окно открылось сразу, а не после всех девяти */
+      await new Promise((r) => setTimeout(r, 0));
+      if (job !== variantJob || !$('variantsSheet').open) break;
+      const s = variantState(v);
+      if (s.adjust.lut) await Render.loadLut(s.adjust.lut).catch(() => {});
+      try { renderCard(c.getContext('2d'), s, slots, assets); } catch { /* этот вариант останется пустым */ }
+    }
+    /* миниатюры рисовались в те же буферы, что и карточка: перерисуем её */
+    invalidate();
+  }
+  function openVariants() {
+    setMore(false);
+    variantSeed = Math.floor(Math.random() * 1e6) + 1;
+    $('variantsSheet').showModal();
+    drawVariants();
+  }
+  function applyVariant(v) {
+    commitHistory();
+    const s = variantState(v);
+    state = { ...state, motif: s.motif, seed: s.seed, paper: s.paper, paperColor: s.paperColor, adjust: s.adjust };
+    category = byId(state.motif).cat;
+    if (v.motif) remember('motif', v.motif);
+    $('variantsSheet').close();
+    syncAll();
+    update();
+    toast(t('Вариант применён.'), { label: t('Отменить'), run: undo });
+  }
+  function bindVariants() {
+    $('variantsBtn').onclick = openVariants;
+    $('variantsClose').onclick = () => $('variantsSheet').close();
+    $('variantsMore').onclick = () => { variantSeed += 7919; drawVariants(); };
+    $('variantsSheet').addEventListener('close', () => { variantJob++; invalidate(); });
+  }
+
+  /* ---------- лист стикеров для печати (js/print.js) ---------- */
+  /* печатаются наклейки: свои картинки, значки и эмодзи; надписи, карточки-плашки и рисунок нет */
+  const printable = (l) => l.type !== 'text' && l.type !== 'ink' && !l.card && !!(l.img || l.emoji || l.vec);
+  async function stickerSheet() {
+    const list = state.layers.filter(printable);
+    if (!list.length) return;
+    setMore(false);
+    toast(t('Собираю лист стикеров…'));
+    try {
+      const maxSize = Math.max(...list.map((l) => Number(l.size) || 0.2));
+      const seen = new Set();
+      const arts = [];
+      for (const l of list) {
+        const key = [l.img, l.emoji, l.vec, l.color, l.die, l.dieColor, l.fx && l.fx.id].join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const art = Print.trim(Render.layerThumb({ ...l, shadow: 'none', opacity: 1 }, assets, 800));
+        if (art) arts.push({ img: art, rel: 0.6 + (0.6 * (Number(l.size) || 0.2)) / maxSize });
+      }
+      if (!arts.length) throw new Error('empty');
+      const { canvas: sheet, count } = Print.stickerSheet(arts);
+      const blob = await new Promise((r) => sheet.toBlob(r, 'image/png'));
+      const how = await deliver([blob], [`lunajour-stickers-${Date.now()}.png`]);
+      if (how !== 'cancelled') toast(`${t('Лист готов, стикеров на нём')}: ${count}. ${t('Печать A4 без масштабирования.')}`);
+    } catch {
+      toast(t('Не получилось собрать лист стикеров.'));
+    }
+  }
+  /* что в меню «⋯» зависит от карточки */
+  function syncMoreExtras() {
+    const edit = phase === 'edit';
+    $('variantsBtn').parentElement.hidden = !edit;
+    $('stickerSheetBox').hidden = !edit || !state.layers.some(printable);
   }
 
   /* ---------- привязка событий ---------- */
@@ -6455,6 +6907,14 @@
     ['Мой ник', 'ник подпись водяной знак автор handle watermark', '#brand', 'brandHandle'],
     ['Фирменные цвета', 'цвета бренд палитра brand colors', '#brand', 'brandColors'],
     ['План ленты', 'профиль сетка лента инстаграм feed grid', '#feed', null],
+    ['Дневник по дням', 'дневник календарь месяц настроение итог journal diary calendar mood', '#journal', null],
+    ['Зин для печати', 'зин книжечка печать a4 zine print booklet', '#journal', 'journalZine'],
+    ['Итог месяца календарём', 'итог месяц календарь дамп recap month dump', '#journal', 'journalCollage'],
+    ['Подобрать варианты', 'варианты случайно удиви идеи подобрать variants random ideas', '#variants', null],
+    ['Лист стикеров для печати', 'печать наклейки стикеры вырезать print stickers sheet', '#more', 'stickerSheetBtn'],
+    ['Фаза луны', 'луна фаза полнолуние moon phase', 'note', 'noteMoon'],
+    ['Оживить карточку', 'живая параллакс глубина движение покачивание плывёт live parallax motion', 'motion', 'liveKind'],
+    ['Задание дня', 'задание идея что снять prompt daily idea', '#journal', 'journalPrompt'],
     ['Безопасные зоны', 'сторис reels tiktok кнопки обрезка safe zones', '#more', 'zoneSeg'],
     ['Мои стили', 'стиль сохранить оформление шаблон styles', 'styles', 'styleGrid'],
     ['Другое фото, то же оформление', 'новый снимок новое фото камера new photo', '#more', 'retake'],
@@ -6470,7 +6930,7 @@
     ['Сохранить', 'экспорт скачать сохранить поделиться save export share', '#save', null],
     ['Клавиши', 'горячие клавиши shortcuts keys', '#keys', null],
   ];
-  const WHERE = { '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
+  const WHERE = { '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
   const placeOf = (where) => {
     if (WHERE[where]) return t(WHERE[where]);
     const sec = secOf(where);
@@ -6535,7 +6995,7 @@
   }
   function goFind([, , where, el, sub]) {
     $('searchSheet').close();
-    const anywhere = ['#more', '#keys', '#brand'].includes(where);
+    const anywhere = ['#more', '#keys', '#brand', '#journal'].includes(where);
     if (!anywhere && phase !== 'edit') {
       toast(t('Сначала открой фото: «Галерея» или «Пример».'));
       return;
@@ -6543,6 +7003,8 @@
     if (where === '#more') setMore(true);
     else if (where === '#brand') openBrand();
     else if (where === '#feed') openFeed();
+    else if (where === '#journal') openJournal();
+    else if (where === '#variants') openVariants();
     else if (where === '#keys') $('keysBtn').click();
     else if (where === '#video') setOut('video');
     else if (where === '#save') $('finish').click();
@@ -6780,7 +7242,13 @@
     }).catch(() => {});
     bindBrand();
     bindFeed();
+    bindJournal();
+    bindVariants();
     bindSearch();
+    syncPrompt();
+    $('promptGo').onclick = () => { promptPending = Journal.promptFor(today()); $('shutter').click(); };
+    $('stickerSheetBtn').onclick = stickerSheet;
+    ['noteDate', 'noteMoon'].forEach((id) => $(id).addEventListener('input', syncMoonName));
     $('starterPick').onclick = () => $('uploadBtn').click();
     $('starterCam').onclick = () => $('shutter').click();
     $('starterSample').onclick = () => $('startSample').click();

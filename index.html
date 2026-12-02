@@ -46,6 +46,10 @@
   </header>
 
   <div class="more-menu" id="moreMenu" hidden>
+        <span class="menu-head">Дневник</span>
+        <div class="group"><button class="btn" id="journalBtn" type="button">Дневник по дням</button>
+          <p class="hint">Сохранённые карточки по дням месяца: настроение, фаза луны, итог месяца и зин для печати.</p>
+        </div>
         <span class="menu-head">Для блога</span>
         <button class="btn" id="feedBtn" type="button">План ленты</button>
         <button class="btn" id="brandBtn" type="button">Мой набор: ник и цвета</button>
@@ -62,6 +66,12 @@
         <span class="menu-head">Эта карточка</span>
         <div class="group"><button class="btn" id="retake" type="button">Другое фото, то же оформление</button>
           <p class="hint">Снять или выбрать новое фото, а фигуры, цвет, эффекты и подпись оставить.</p>
+        </div>
+        <div class="group"><button class="btn" id="variantsBtn" type="button">Подобрать варианты</button>
+          <p class="hint">Девять разных фигур, бумаг и цветов на этом фото. Понравился — нажми на него.</p>
+        </div>
+        <div class="group" id="stickerSheetBox" hidden><button class="btn" id="stickerSheetBtn" type="button">Лист стикеров для печати</button>
+          <p class="hint">Стикеры этой карточки на листе A4 с белым контуром и линией реза. Надписи и рисунок не попадают.</p>
         </div>
         <div class="group"><button class="btn" id="resetCard" type="button">Сбросить оформление</button>
           <p class="hint">Карточка вернётся к чистому виду, загруженные фото останутся. Передумаешь: «Отменить».</p>
@@ -151,6 +161,10 @@
       </div>
       <div class="starter" id="starter">
         <p class="starter-tag">Фото проступает сквозь звёзды, слова и узоры на бумаге. Всё остаётся на твоём устройстве.</p>
+        <div class="starter-prompt" id="starterPrompt">
+          <span class="starter-prompt-text"><b>Задание дня</b> <span id="promptText"></span></span>
+          <button class="btn small" id="promptGo" type="button">Снять по заданию</button>
+        </div>
         <button class="btn primary" id="starterPick" type="button">Выбрать фото или видео</button>
         <div class="row">
           <button class="btn" id="starterCam" type="button">Снять камерой</button>
@@ -187,6 +201,9 @@
 
     <div class="panels">
       <section class="panel" data-panel="motion" hidden>
+        <div class="group"><span class="label">Оживить карточку</span><div class="chips" id="liveKind"></div>
+          <p class="hint" id="liveHint">Фото тихо двигается за вырезами бумаги, стикеры качаются. Ролик зацикливается без скачка.</p>
+        </div>
         <label class="slider">Длина ролика, секунд<input id="motDur" type="range" min="2" max="30" step="1" data-def="5" data-bind="motion.dur"></label>
         <label class="slider" id="motPerField" hidden>Смена фото серии, секунд<input id="motPer" type="range" min="0.2" max="2" step="0.1" data-def="0.6" data-bind="motion.per"></label>
         <div class="group"><span class="label">Музыка</span><div class="chips" id="musicChips"></div></div>
@@ -672,6 +689,8 @@
         <label class="field">Место<input id="notePlace" type="text" maxlength="40" data-bind="note.place" placeholder="Париж, наша кухня"></label>
         <label class="field">Дата<input id="noteDate" type="date" data-bind="note.date"></label>
         <label class="check"><input id="noteShowDate" type="checkbox" data-bind="note.showDate">Показывать дату</label>
+        <label class="check"><input id="noteMoon" type="checkbox" data-bind="note.moon">Фаза луны на эту дату</label>
+        <p class="hint" id="noteMoonName"></p>
         <label class="field">Штамп настроения<input id="noteMood" type="text" maxlength="16" data-bind="note.mood" placeholder="warm"></label>
         <div class="chips" id="moodChips"></div>
         <div class="group"><span class="label">Размер текста</span>
@@ -830,6 +849,50 @@
     <p class="hint">Сначала эта карточка, дальше сохранённые раньше. Профиль показывает середину 3:4. Старые посты можно добавить скриншотами.</p>
   </div>
 </dialog>
+<dialog class="sheet journal-sheet" id="journalSheet" aria-labelledby="journalTitle">
+  <div class="sheet-head">
+    <h2 id="journalTitle">Дневник</h2>
+    <button class="btn small primary" id="journalClose" type="button">Готово</button>
+  </div>
+  <div class="sheet-body">
+    <p class="journal-prompt" id="journalPrompt"></p>
+    <div class="journal-nav">
+      <button class="btn small icon" id="journalPrev" type="button" aria-label="Предыдущий месяц">‹</button>
+      <b id="journalMonth"></b>
+      <button class="btn small icon" id="journalNext" type="button" aria-label="Следующий месяц">›</button>
+    </div>
+    <div class="journal-grid" id="journalGrid"></div>
+    <p class="hint" id="journalStats"></p>
+    <div class="chips" id="journalMoods"></div>
+    <div class="journal-view" id="journalView" hidden>
+      <img id="journalImg" alt="">
+      <div class="journal-strip" id="journalStrip"></div>
+      <p class="journal-meta" id="journalMeta"></p>
+      <div class="row">
+        <button class="btn small" id="journalSave" type="button">Сохранить картинку</button>
+        <button class="btn small" id="journalDel" type="button">Убрать из дневника</button>
+      </div>
+    </div>
+    <div class="sheet-list">
+      <button class="btn primary" id="journalCollage" type="button">Собрать месяц в календарь</button>
+      <button class="btn" id="journalZine" type="button">Зин для печати</button>
+    </div>
+    <p class="hint" id="journalEmpty">Каждая сохранённая карточка встаёт сюда в день из «Подписи». Пока за этот месяц ничего нет.</p>
+    <label class="check"><input id="journalOn" type="checkbox">Записывать сохранённые карточки в дневник</label>
+    <p class="hint">Зин: лист A4 альбомом, печать без полей. Сложи по пунктиру, разрежь по сплошной линии посередине, и выйдет книжечка на 8 страниц.</p>
+  </div>
+</dialog>
+<dialog class="sheet" id="variantsSheet" aria-labelledby="variantsTitle">
+  <div class="sheet-head">
+    <h2 id="variantsTitle">Варианты</h2>
+    <button class="btn small" id="variantsClose" type="button">Закрыть</button>
+  </div>
+  <div class="sheet-body">
+    <div class="variant-grid" id="variantGrid"></div>
+    <button class="btn" id="variantsMore" type="button">Ещё варианты</button>
+    <p class="hint">Меняются фигура, бумага, её цвет и шаблон цвета. Фото, подпись и стикеры остаются. Передумаешь: «Отменить».</p>
+  </div>
+</dialog>
 <dialog class="sheet" id="memorySheet" aria-labelledby="memoryTitle">
   <div class="sheet-head">
     <h2 id="memoryTitle">Память на устройстве</h2>
@@ -892,11 +955,16 @@
 <script src="js/collages.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/scanner.js"></script>
+<script src="js/moon.js"></script>
+<script src="js/live.js"></script>
 <script src="js/render.js"></script>
 <script src="js/decor.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/sticker-packs.js"></script>
 <script src="js/store.js"></script>
+<script src="js/journal.js"></script>
+<script src="js/variants.js"></script>
+<script src="js/print.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/export.js"></script>
 <script src="js/music.js"></script>
