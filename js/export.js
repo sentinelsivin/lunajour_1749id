@@ -66,7 +66,7 @@
     const total = opts.total || (seq ? Math.max(3000, seq.length * per * 2) : Math.max(CLIP_MS, longest));
     const sparkles = Number(s.adjust && s.adjust.spA) > 0;
     /* блёстки, надписи по очереди и шторка «до / после» зависят от времени ролика */
-    const timed = sparkles || !!(s.motion && (s.motion.txt || s.motion.wipe || s.motion.live));
+    const timed = sparkles || !!(s.motion && (s.motion.txt || s.motion.wipe));
 
     if (moving) {
       for (const slot of slots) {

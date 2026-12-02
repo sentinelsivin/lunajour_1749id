@@ -3,7 +3,7 @@
   const { CATEGORIES, MOTIFS, SYMBOLS, DEMO_PIECES, WORD_FONTS, ORBIT_STYLES, makeRng, byId } = window.Motifs;
   const Render = window.Render;
   const { RATIOS, PAPERS, FONTS, renderCard, sampleScene, layout, slotFrame, canvas, clearMasks, paintPaper, drawCover, luminance } = window.Render;
-  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print, Live } = window;
+  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print } = window;
   const { t } = I18n;
 
   const $ = (id) => document.getElementById(id);
@@ -38,7 +38,7 @@
     out: 'photo',
     /* мой ник на этой карточке: true, false или не задан (тогда как в «Моём наборе») */
     sign: null,
-    motion: { dur: 5, per: 0.6, track: '', mStart: 0, mVol: 80, wipe: false, txt: '', txtAt: 0.5, txtGap: 0.7, txtAll: false, live: '' },
+    motion: { dur: 5, per: 0.6, track: '', mStart: 0, mVol: 80, wipe: false, txt: '', txtAt: 0.5, txtGap: 0.7, txtAll: false },
   });
 
   let state = defaults();
@@ -375,160 +375,12 @@
   };
   const isMoving = () => slots.some((s) => s.src && (s.src.kind === 'live' || s.src.kind === 'video'));
 
-  /* ---------- режим «Видео»: живое превью ролика и музыка ---------- */
-  let playT0 = performance.now();
-  let lastT = 0;
-  let musicLoop = false;
-  const videoOut = () => state.out === 'video' && phase === 'edit';
-  const seriesOn = () => !!series && series.items.length > 1 && !collageTpl();
-  /* что вообще шевелится в ролике; если ничего, превью не перерисовывается зря */
-  const livePreview = () => Number(state.adjust.spA) > 0 || Effects.animates(state) || Scanner.animates(state) || seriesOn() || isMoving() || !!state.motion.wipe || !!state.motion.txt || !!state.motion.live;
-  /* пока открыта «Подпись» или «Стикеры», надписи видны целиком: их же правят */
-  const previewState = () => (state.motion.txt && ['note', 'layers'].includes(tab) ? { ...state, motion: { ...state.motion, txt: '' } } : state);
-  /* фото серии сменяются по кругу; пока открыт «Кадр», стоит то фото, которое двигают */
-  function previewSlots(T) {
-    if (!seriesOn() || tab === 'photo') return slots;
-    series.items[series.i] = slots[0];
-    const per = Math.max(0.2, Number(state.motion.per) || 0.6);
-    return [series.items[Math.floor(T / per) % series.items.length]];
-  }
-  const musicId = () => {
-    const id = state.motion.track;
-    return id === 'file' && !Music.hasFile ? '' : id;
-  };
-  /* ролик с начала, с музыкой; на следующем круге музыка тоже начинается заново */
-  function startPreview() {
-    playT0 = performance.now();
-    lastT = 0;
-    invalidate();
-    const id = musicId();
-    if (!id) return;
-    const len = Math.max(1, Number(state.motion.dur) || 5);
-    Music.play(id, id === 'file' ? Number(state.motion.mStart) || 0 : 0, Number(state.motion.mVol), len).catch(() => toast(t('Музыка не открылась. Попробуй MP3 или M4A.')));
-  }
-  function stopPreview() {
-    musicLoop = false;
-    Music.stop();
-    syncPlay();
-  }
-  function syncPlay() {
-    const on = musicLoop;
-    ['playBtn', 'musicPlay'].forEach((id) => {
-      const b = $(id);
-      b.classList.toggle('primary', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-    $('playBtn').textContent = on ? '❚❚' : '▶';
-    $('musicPlay').textContent = on ? t('❚❚ Остановить') : t('▶ Слушать с начала');
-  }
-  function togglePlay() {
-    Music.unlock();
-    if (musicLoop) return stopPreview();
-    musicLoop = true;
-    syncPlay();
-    startPreview();
-  }
-  function setOut(v) {
-    if (state.out === v) return;
-    state.out = v;
-    if (v !== 'video') stopPreview();
-    else playT0 = performance.now();
-    syncMotion();
-    update();
-    if (v === 'video') toast(t('Карточка сохранится роликом и уже двигается, как в нём. Длина и музыка в разделе «Ролик» внизу. Смонтировать несколько клипов — во «Влоге» вверху.'));
-  }
-  /* загрузили видео: сразу режим «Видео», длина ролика по клипу */
-  function autoVideo() {
-    const clip = slots.find((s) => s.src && s.src.kind === 'video');
-    if (!clip || state.out === 'video') return;
-    state.out = 'video';
-    const d = clip.src.el.duration;
-    if (Number.isFinite(d) && d > 0) state.motion = { ...state.motion, dur: Math.min(30, Math.max(2, Math.round(d))) };
-    syncMotion();
-  }
+  /* ---------- карточка — картинка; всё, что двигается, делается в ролике ---------- */
+  /* Над карточкой одна кнопка «Сделать роликом». Она ярче, когда в карточке уже есть что-то для ролика: серия или видео. */
   function syncMotion() {
-    const video = state.out === 'video';
-    markSeg($('outSeg'), state.out);
     $('outBar').hidden = phase !== 'edit';
-    $('playBtn').hidden = !video;
-    document.querySelector('#tools [data-sec="video"]').hidden = !video;
-    $('motScan').hidden = !state.scan.on;
-    $('motFxHint').hidden = !Effects.animates(state);
-    if (!video && tab === 'motion') setTab('');
-    const m = state.motion;
-    const box = $('musicChips');
-    box.replaceChildren();
-    const pick = (id) => {
-      state.motion = { ...state.motion, track: id };
-      syncMotion();
-      update();
-      if (musicLoop) startPreview();
-      else if (id) { Music.unlock(); Music.buffer(id).catch(() => {}); }
-    };
-    chip(box, t('Без музыки'), !m.track, () => pick(''));
-    Music.TRACKS.forEach((tr) => chip(box, t(tr.name), m.track === tr.id, () => pick(tr.id)));
-    if (Music.hasFile) chip(box, `♪ ${Music.fileName}`, m.track === 'file', () => pick('file'));
-    chip(box, t('+ Свой трек'), false, () => $('fileMusic').click());
-    $('musicTools').hidden = !musicId();
-    $('musicStartField').hidden = m.track !== 'file';
-    if (m.track === 'file') Music.duration('file').then((d) => { if (d) $('musicStart').max = String(Math.max(0, Math.floor(d - 1))); }).catch(() => {});
-    $('motPerField').hidden = !seriesOn();
-    const live = $('liveKind');
-    live.replaceChildren();
-    Live.KINDS.forEach(([v, name]) => chip(live, t(name), (m.live || '') === v, () => {
-      state.motion = { ...state.motion, live: v };
-      syncMotion();
-      update();
-      startPreviewSoft();
-    }));
-    const kinds = $('txtKind');
-    kinds.replaceChildren();
-    [['', 'Сразу'], ['type', 'Печатается'], ['fade', 'Проявляется'], ['rise', 'Выезжает'], ['pop', 'Выпрыгивает']].forEach(([v, name]) => chip(kinds, t(name), (m.txt || '') === v, () => {
-      state.motion = { ...state.motion, txt: v };
-      syncMotion();
-      update();
-      startPreviewSoft();
-    }));
-    $('txtTools').hidden = !m.txt;
-  }
-  /* ролик с начала, но без музыки, если её не включали: чтобы сразу увидеть, как появляется текст */
-  function startPreviewSoft() {
-    if (musicLoop) return startPreview();
-    playT0 = performance.now();
-    lastT = 0;
-    invalidate();
-  }
-  async function loadMusic(f) {
-    if (!f) return;
-    Music.unlock();
-    Music.setFile(f, f.name.replace(/\.[^.]+$/, ''));
-    try {
-      await Music.duration('file');
-    } catch {
-      Music.setFile(null);
-      toast(t('Этот файл не читается как музыка. Попробуй MP3, M4A или WAV.'));
-      syncMotion();
-      return;
-    }
-    Store.set('music', { blob: f, name: Music.fileName }).catch(() => {});
-    state.motion = { ...state.motion, track: 'file', mStart: 0 };
-    syncMotion();
-    syncInputs();
-    update();
-    if (musicLoop) startPreview();
-  }
-  /* настройки ролика для записи: длина, серия по кругу, музыка */
-  function videoOpts() {
-    const m = state.motion;
-    const o = { total: Math.round(Math.max(1, Number(m.dur) || 5) * 1000) };
-    if (seriesOn()) {
-      series.items[series.i] = slots[0];
-      o.seq = series.items.map((item) => [item]);
-      o.per = Math.max(0.2, Number(m.per) || 0.6) * 1000;
-    }
-    const id = musicId();
-    if (id) o.audio = { id, start: id === 'file' ? Number(m.mStart) || 0 : 0, vol: Number(m.mVol) };
-    return o;
+    const moving = slots.some((x) => x.src && x.src.kind === 'video') || (!!series && series.items.length > 1 && !collageTpl());
+    $('makeVideo').classList.toggle('primary', moving);
   }
 
   let lastFrame = 0;
@@ -545,30 +397,6 @@
         renderCard(ctx, state, slots, assets);
         Scanner.time = null;
         Effects.clock = null;
-        return;
-      }
-    }
-    /* режим «Видео»: карточка двигается так, как будет в ролике, и идёт по кругу длиной в ролик */
-    if (videoOut() && !comparing && splitX == null) {
-      const len = Math.max(1, Number(state.motion.dur) || 5);
-      const T = ((now - playT0) / 1000) % len;
-      if (T < lastT && musicLoop) startPreview();
-      lastT = T;
-      if (livePreview() && (dirty || now - lastFrame > 33)) {
-        dirty = false;
-        lastFrame = now;
-        if (Scanner.animates(state)) Scanner.time = T;
-        Scanner.clock = videoClock() ?? T;
-        Effects.clock = Scanner.clock;
-        Render.setClock(T);
-        renderCard(ctx, previewState(), previewSlots(T), assets);
-        Render.setClock(null);
-        Scanner.time = null;
-        Scanner.clock = null;
-        Effects.clock = null;
-        drawGuides();
-        drawSelection();
-        placeCtx();
         return;
       }
     }
@@ -802,10 +630,7 @@
   function setPhase(next) {
     phase = next;
     if ($('seriesBar')) syncSeries();
-    if ($('outBar')) {
-      if (next !== 'edit') stopPreview();
-      syncMotion();
-    }
+    if ($('outBar')) syncMotion();
     $('shootBar').hidden = next !== 'shoot';
     document.querySelector('.app').classList.toggle('editing', next === 'edit');
     syncStarter();
@@ -826,7 +651,6 @@
   function goEdit() {
     Camera.stop();
     sizeCanvas();
-    autoVideo();
     setPhase('edit');
     finishReshoot();
     syncSeries();
@@ -855,10 +679,11 @@
   }
 
   /* Влог живёт на своём экране поверх приложения; камера на это время выключается */
-  function openVlog() {
+  function openVlog(extra = {}) {
     if (!window.Vlog) return;
     Camera.stop();
     window.Vlog.open({
+      ...extra,
       onClose: () => { markSeg($('modeSeg'), mode); if (phase === 'shoot') resetSlots(); else invalidate(); },
       /* оформление карточки из редактора, чтобы надеть его на клип влога */
       card: () => (phase === 'edit' ? { state: styleState(), thumb: styleThumb() } : null),
@@ -1029,16 +854,9 @@
     const blob = await recording.done;
     recording = null;
     $('shutter').classList.remove('rec');
-    let src;
-    try {
-      src = await videoSrc(blob);
-    } catch {
-      return toast(fileError());
-    }
-    if (collageTpl()) return putIntoCell(src, flip, turn);
-    slots = [newSlot(src)];
-    Object.assign(slots[0], { flip, turn });
-    goEdit();
+    if (!blob || !blob.size) return toast(fileError());
+    /* снятое видео сразу уходит в ролик */
+    videoToVlog([new File([blob], `clip-${Date.now()}.${extOf(blob.type || '')}`, { type: blob.type || 'video/mp4' })]);
   }
 
   async function runBooth() {
@@ -1070,6 +888,7 @@
   async function handleFiles(files) {
     const list = [...files];
     if (!list.length) return;
+    if (list.some(isVideoFile)) return videoToVlog(list);
     /* в редакторе новое фото встаёт на место старого, оформление остаётся */
     if (phase === 'edit') return replacePhotos(list);
     clearSampleNote();
@@ -1174,8 +993,12 @@
   function scheduleDraft() {
     if (phase !== 'edit') return;
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => {
-      Store.set('draft', {
+    draftTimer = setTimeout(writeDraft, 700);
+  }
+  /* черновик пишется сразу: перед уходом на главный экран или в ролик */
+  function writeDraft() {
+    if (phase !== 'edit') return Promise.resolve(false);
+    return Store.set('draft', {
         state,
         mode,
         slots: slots.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })),
@@ -1185,7 +1008,6 @@
         series: series ? { i: series.i, items: series.items.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })) } : null,
         spare: spare.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })),
       });
-    }, 700);
   }
 
   async function restoreDraft(draft) {
@@ -1267,9 +1089,13 @@
     }
     category = byId(state.motif).cat;
     activeSlot = 0;
+    /* карточка была в режиме «Ролик» или с видео внутри: ролики теперь делаются в «Ролике» */
+    const wasVideo = state.out === 'video' || slots.some((x) => x.src && x.src.kind === 'video');
+    state.out = 'photo';
     syncAll();
     goEdit();
     resetHistory();
+    if (wasVideo) setTimeout(() => toast(t('Музыка и движение теперь в ролике. Эта карточка станет роликом одной кнопкой.'), { label: t('Сделать роликом'), run: makeVideo }), 700);
   }
 
   /* ---------- телефон: сохранение в «Фото» через системное меню «Поделиться» ---------- */
@@ -1506,7 +1332,6 @@
       slots[activeSlot] = newSlot(srcs[0]);
     }
     bankAfter();
-    autoVideo();
     syncSlotUI();
     syncSeries();
     /* в коллаже могли появиться фото в запасе: панель и превью шаблонов это показывают */
@@ -1576,6 +1401,7 @@
   async function addToSeries(files) {
     const list = [...files];
     if (!list.length) return;
+    if (list.some(isVideoFile)) return videoToVlog(list);
     let srcs;
     try {
       srcs = [];
@@ -1593,7 +1419,6 @@
     series = own.length > 1 ? { items: own, i: start } : null;
     slots = [own[start]];
     activeSlot = 0;
-    autoVideo();
     syncSeries();
     syncSlotUI();
     update();
@@ -2461,8 +2286,7 @@
       }
       if (mod && e.code === 'KeyS') {
         e.preventDefault();
-        const save = state.out === 'video' && Camera.videoMime() ? 'saveVideo' : 'saveCard';
-        if (phase === 'edit' && !$(save).disabled) $(save).click();
+        if (phase === 'edit' && !$('saveCard').disabled) $('saveCard').click();
         return;
       }
       if (e.code === 'Space' && !mod && phase === 'edit') {
@@ -4504,10 +4328,6 @@
       btn.classList.remove('danger');
       deleteUserPreset(state.scan.preset);
     };
-    $('scanToVideo').onclick = () => {
-      setOut('video');
-      openTool('motion');
-    };
     $('scanSub').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -6017,7 +5837,7 @@
 
   /* ---------- экспорт ---------- */
   function exportButtons(disabled) {
-    ['saveCard', 'saveVideo', 'shareCard', 'saveAll', 'shareAll'].forEach((id) => { $(id).disabled = disabled; });
+    ['saveCard', 'shareCard', 'saveAll', 'shareAll'].forEach((id) => { $(id).disabled = disabled; });
   }
 
   /* ---------- план ленты: сетка 3 × 3, как профиль ---------- */
@@ -6571,6 +6391,141 @@
     $('stickerSheetBox').hidden = !edit || !state.layers.some(printable);
   }
 
+  /* ---------- «Сделать роликом»: карточка уходит в ролик (влог) ---------- */
+  /* Карточка — картинка, а всё, что двигается (музыка, появление надписей, движение фото, видео внутри фигур),
+     делается в ролике. Фото карточки становятся клипами, её оформление — карточкой на клипах.
+     У коллажа фото в ячейках разные, поэтому он уходит одной готовой картинкой. */
+  const extOf = (type) => (/webm/.test(type) ? 'webm' : /quicktime/.test(type) ? 'mov' : /video/.test(type) ? 'mp4' : /png/.test(type) ? 'png' : 'jpg');
+  async function slotFile(sl, k) {
+    const src = sl.src;
+    if (src.blob) return src.blob instanceof File ? src.blob : new File([src.blob], `photo-${k + 1}.${extOf(src.blob.type || '')}`, { type: src.blob.type || 'image/jpeg' });
+    /* пример или кадр камеры: снимаем картинку с него */
+    const c = canvas(src.sw, src.sh);
+    c.getContext('2d').drawImage(src.el, 0, 0, src.sw, src.sh);
+    return new File([await jpegOf(c, 0.92)], `photo-${k + 1}.jpg`, { type: 'image/jpeg' });
+  }
+  async function makeVideo() {
+    if (phase !== 'edit' || !window.Vlog) return;
+    setMore(false);
+    try {
+      if (state.adjust && state.adjust.lut) await Render.loadLut(state.adjust.lut);
+      let files;
+      let cardState = null;
+      if (collageTpl()) {
+        const blob = await Export.cardBlob(state, slots, assets);
+        files = [new File([blob], 'card.png', { type: 'image/png' })];
+      } else {
+        const items = series && series.items.length > 1 ? (series.items[series.i] = slots[0], series.items) : slots.slice(0, 1);
+        files = [];
+        for (let k = 0; k < items.length; k++) if (items[k] && items[k].src) files.push(await slotFile(items[k], k));
+        cardState = styleState();
+      }
+      if (!files.length) return;
+      clearTimeout(draftTimer);
+      await writeDraft();
+      const title = state.note.title === SAMPLE_TITLE ? '' : state.note.title;
+      openVlog({ start: { files, card: cardState, ratio: state.ratio, name: title } });
+    } catch {
+      toast(t('Не получилось сделать ролик из этой карточки.'));
+    }
+  }
+  /* видео в карточку не встаёт: оно открывается в ролике, а оформление карточки едет с ним */
+  function videoToVlog(files) {
+    const edit = phase === 'edit';
+    if (edit) { clearTimeout(draftTimer); writeDraft(); }
+    openVlog({ start: { files: [...files], card: edit ? styleState() : null, ratio: edit ? state.ratio : null } });
+  }
+
+  /* ---------- главный экран и «Мои работы» ---------- */
+  /* На главный экран: карточка остаётся черновиком, её можно продолжить с того же места. */
+  async function goHome() {
+    setMore(false);
+    if (phase === 'edit') {
+      clearTimeout(draftTimer);
+      await writeDraft();
+    }
+    series = null;
+    slots = [];
+    spare = [];
+    state = { ...defaults(), ratio: state.ratio };
+    selectedLayer = -1;
+    setPhase('shoot');
+    setCollage('');
+    resetHistory();
+    resetSlots();
+    syncAll();
+    const draft = await Store.get('draft');
+    if (draft && draft.slots && draftWorthKeeping(draft)) showResume(draft);
+  }
+  function workRow(thumb, name, meta, label, run) {
+    const row = document.createElement('div');
+    row.className = 'work-row';
+    const img = document.createElement(thumb ? 'img' : 'i');
+    if (thumb) { img.src = thumb; img.alt = ''; }
+    const text = document.createElement('div');
+    text.className = 'work-text';
+    const b = document.createElement('b');
+    b.textContent = name;
+    const m = document.createElement('span');
+    m.textContent = meta;
+    text.append(b, m);
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn small';
+    go.textContent = label;
+    go.onclick = run;
+    row.append(img, text, go);
+    return row;
+  }
+  const clipsWord = (n) => {
+    const a = n % 10, b = n % 100;
+    if (I18n.lang === 'en') return `${n} ${n === 1 ? 'clip' : 'clips'}`;
+    return `${n} ${a === 1 && b !== 11 ? 'клип' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'клипа' : 'клипов'}`;
+  };
+  async function openWorks() {
+    setMore(false);
+    const box = $('worksCard');
+    box.replaceChildren();
+    const draft = await Store.get('draft');
+    if (phase === 'edit') {
+      box.append(workRow(styleThumb(), t('Эта карточка'), t('Открыта сейчас'), t('Вернуться'), () => $('worksSheet').close()));
+    } else if (draft && draft.slots && draftWorthKeeping(draft)) {
+      const first = (draft.slots || []).find((x) => x.blob && x.kind !== 'video');
+      box.append(workRow(first ? URL.createObjectURL(first.blob) : '', t('Незаконченная карточка'), t('Можно продолжить с того же места.'), t('Продолжить'), () => {
+        $('worksSheet').close();
+        $('resumeCard').hidden = true;
+        restoreDraft(draft).catch(() => toast(t('Черновик не открылся.')));
+      }));
+    } else {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = t('Незаконченной карточки нет. Сохранённые карточки лежат в дневнике.');
+      box.append(p);
+    }
+    const list = $('worksVlogs');
+    list.replaceChildren();
+    const vlogs = window.Vlog ? await window.Vlog.list() : [];
+    vlogs.filter((x) => x.clips).forEach((x) => {
+      const when = x.updated ? new Date(x.updated).toLocaleDateString(I18n.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' }) : '';
+      list.append(workRow(x.thumb || '', x.name, [clipsWord(x.clips || 0), when].filter(Boolean).join(' · '), t('Открыть'), () => {
+        $('worksSheet').close();
+        openVlog({ project: x.id });
+      }));
+    });
+    $('worksVlogsEmpty').hidden = list.children.length > 0;
+    $('worksSheet').showModal();
+  }
+  function bindHome() {
+    $('homeBtn').onclick = goHome;
+    $('homeVideo').onclick = () => openVlog({ fresh: true });
+    $('homeWorks').onclick = openWorks;
+    $('homeJournal').onclick = openJournal;
+    $('worksBtn').onclick = openWorks;
+    $('worksClose').onclick = () => $('worksSheet').close();
+    $('worksNewVideo').onclick = () => { $('worksSheet').close(); openVlog({ fresh: true }); };
+    $('worksJournal').onclick = () => { $('worksSheet').close(); openJournal(); };
+  }
+
   /* ---------- привязка событий ---------- */
   function bindEvents() {
     document.querySelectorAll('[data-bind]').forEach((el) => {
@@ -6677,27 +6632,18 @@
       $('exportStatus').textContent = '';
       $('saveCard').textContent = t(phoneSave() ? 'Сохранить в «Фото»' : 'Сохранить карточку');
       syncSeries();
-      stopPreview();
-      /* в режиме «Видео» сохраняется ролик, в режиме «Фото» картинка */
       const slidesN = carouselN();
-      const video = state.out === 'video' && slidesN < 2;
-      $('exportTitle').textContent = t(video ? 'Сохранить ролик' : 'Сохранить или поделиться');
-      $('saveVideo').hidden = !video || !Camera.videoMime();
-      $('saveVideo').textContent = t(phoneSave() ? 'Сохранить ролик в «Фото»' : 'Сохранить ролик');
-      ['saveCard', 'shareCard'].forEach((id) => { if (video) $(id).hidden = true; });
-      if (!video) $('shareCard').hidden = !canShareFiles();
-      $('saveCard').hidden = video;
-      if (video) { $('saveAll').hidden = true; $('shareAll').hidden = true; }
-      $('videoNote').hidden = !video || !!Camera.videoMime();
+      $('exportTitle').textContent = t('Сохранить или поделиться');
+      $('shareCard').hidden = !canShareFiles();
+      $('saveCard').hidden = false;
       if (slidesN > 1) {
         $('saveCard').textContent = `${t(phoneSave() ? 'Сохранить слайды в «Фото»' : 'Сохранить карусель')}: ${slidesN}`;
         $('shareCard').hidden = true;
         $('saveAll').hidden = true;
         $('shareAll').hidden = true;
-        $('saveVideo').hidden = true;
       }
       /* выбирать не из чего (одна карточка, поделиться браузер не умеет): сохраняем сразу, без окна */
-      if (!video && slidesN < 2 && $('shareCard').hidden && $('saveAll').hidden) {
+      if (slidesN < 2 && $('shareCard').hidden && $('saveAll').hidden) {
         $('saveCard').click();
         return;
       }
@@ -6705,25 +6651,8 @@
     };
     $('exportClose').onclick = () => $('exportSheet').close();
     $('saveCard').onclick = () => (carouselN() > 1 ? saveCarousel() : runExport(() => Export.cardBlob(state, slots, assets), 'card'));
-    $('saveVideo').onclick = () => {
-      /* звук разрешается только прямо в нажатии, до любых ожиданий */
-      Music.unlock();
-      runExport(() => Export.videoBlob(state, slots, assets, (p) => {
-        $('exportStatus').textContent = `${t('Записываю видео')}: ${Math.round(p * 100)}%`;
-      }, videoOpts()), 'video');
-    };
-    $('outSeg').addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) setOut(b.dataset.v);
-    });
-    $('playBtn').onclick = togglePlay;
-    $('musicPlay').onclick = togglePlay;
-    $('fileMusic').onchange = (e) => { loadMusic(e.target.files[0]); e.target.value = ''; };
-    $('musicVol').addEventListener('input', () => Music.setVolume(Number(state.motion.mVol)));
-    /* длину и начало музыки меняли во время прослушивания: слушаем заново */
-    ['motDur', 'musicStart'].forEach((id) => $(id).addEventListener('change', () => { if (musicLoop) startPreview(); }));
-    ['motWipe', 'txtAt', 'txtGap', 'txtAll'].forEach((id) => $(id).addEventListener('change', startPreviewSoft));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stopPreview(); });
+    $('makeVideo').onclick = makeVideo;
+    $('exportToVideo').onclick = () => { $('exportSheet').close(); makeVideo(); };
     $('shareCard').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
     $('shareCard').onclick = shareCard;
 
@@ -6837,7 +6766,6 @@
     { id: 'fx', name: 'Эффекты', tabs: [['fx', 'Эффекты'], ['film', 'Блёстки и плёнка'], ['motif', 'Фигуры']] },
     { id: 'layout', name: 'Макет', tabs: [['collage', 'Коллаж'], ['paper', 'Бумага'], ['format', 'Размер']] },
     { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок'], ['styles', 'Мои стили']] },
-    { id: 'video', name: 'Ролик', tabs: [['motion', 'Ролик']] },
   ];
   const lastTab = {};
   const secOf = (id) => SECTIONS.find((x) => x.tabs.some(([tb]) => tb === id));
@@ -6907,13 +6835,14 @@
     ['Мой ник', 'ник подпись водяной знак автор handle watermark', '#brand', 'brandHandle'],
     ['Фирменные цвета', 'цвета бренд палитра brand colors', '#brand', 'brandColors'],
     ['План ленты', 'профиль сетка лента инстаграм feed grid', '#feed', null],
+    ['Мои работы', 'работы черновик ролики влоги проекты открыть главная works projects drafts home', '#works', null],
+    ['Новый ролик', 'влог ролик видео монтаж клипы новый vlog video new', '#newvideo', null],
     ['Дневник по дням', 'дневник календарь месяц настроение итог journal diary calendar mood', '#journal', null],
     ['Зин для печати', 'зин книжечка печать a4 zine print booklet', '#journal', 'journalZine'],
     ['Итог месяца календарём', 'итог месяц календарь дамп recap month dump', '#journal', 'journalCollage'],
     ['Подобрать варианты', 'варианты случайно удиви идеи подобрать variants random ideas', '#variants', null],
     ['Лист стикеров для печати', 'печать наклейки стикеры вырезать print stickers sheet', '#more', 'stickerSheetBtn'],
     ['Фаза луны', 'луна фаза полнолуние moon phase', 'note', 'noteMoon'],
-    ['Оживить карточку', 'живая параллакс глубина движение покачивание плывёт live parallax motion', 'motion', 'liveKind'],
     ['Задание дня', 'задание идея что снять prompt daily idea', '#journal', 'journalPrompt'],
     ['Безопасные зоны', 'сторис reels tiktok кнопки обрезка safe zones', '#more', 'zoneSeg'],
     ['Мои стили', 'стиль сохранить оформление шаблон styles', 'styles', 'styleGrid'],
@@ -6921,16 +6850,12 @@
     ['Сбросить оформление', 'начать заново сбросить очистить reset', '#more', 'resetCard'],
     ['Язык', 'english русский language', '#more', 'langSeg'],
     ['Тема', 'светлая тёмная темная оформление light dark theme', '#more', 'themeSeg'],
-    ['Режим «Ролик»', 'ролик видео анимация движение video', '#video', 'outSeg'],
-    ['Музыка', 'трек песня звук music sound', 'motion', 'musicChips'],
-    ['Длина ролика', 'секунды время длительность duration', 'motion', 'motDur'],
-    ['Шторка «до / после» в ролике', 'до после сравнение before after', 'motion', 'motWipe'],
-    ['Текст появляется в ролике', 'анимация текста печатается typing animation', 'motion', 'txtKind'],
+    ['Сделать роликом', 'ролик видео анимация движение музыка шторка до после влог reel video music motion', '#video', null],
     ['Сравнить с исходным', 'до после сравнить шторка compare', '#el', 'compareBtn'],
     ['Сохранить', 'экспорт скачать сохранить поделиться save export share', '#save', null],
     ['Клавиши', 'горячие клавиши shortcuts keys', '#keys', null],
   ];
-  const WHERE = { '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
+  const WHERE = { '#works': 'Главный экран', '#newvideo': 'Главный экран', '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
   const placeOf = (where) => {
     if (WHERE[where]) return t(WHERE[where]);
     const sec = secOf(where);
@@ -6995,7 +6920,7 @@
   }
   function goFind([, , where, el, sub]) {
     $('searchSheet').close();
-    const anywhere = ['#more', '#keys', '#brand', '#journal'].includes(where);
+    const anywhere = ['#more', '#keys', '#brand', '#journal', '#works', '#newvideo'].includes(where);
     if (!anywhere && phase !== 'edit') {
       toast(t('Сначала открой фото: «Галерея» или «Пример».'));
       return;
@@ -7004,12 +6929,13 @@
     else if (where === '#brand') openBrand();
     else if (where === '#feed') openFeed();
     else if (where === '#journal') openJournal();
+    else if (where === '#works') openWorks();
+    else if (where === '#newvideo') openVlog({ fresh: true });
     else if (where === '#variants') openVariants();
     else if (where === '#keys') $('keysBtn').click();
-    else if (where === '#video') setOut('video');
+    else if (where === '#video') makeVideo();
     else if (where === '#save') $('finish').click();
     else if (where[0] !== '#') {
-      if (where === 'motion') setOut('video');
       if (where === 'color' && sub) adjSub = sub;
       if (where === 'fx') fxCat = sub === 'scan' ? 'scan' : fxCat === 'scan' ? 'all' : fxCat;
       if (tab === where) setTab(where);
@@ -7077,7 +7003,6 @@
     }
     if (tab === 'fx') syncFx();
     if (tab === 'film') syncColor();
-    if (tab === 'motion') syncMotion();
     syncCtx();
     invalidate();
     /* панель открылась или закрылась: сообщение переезжает к её новому краю, а не висит посреди карточки */
@@ -7252,8 +7177,7 @@
     $('starterPick').onclick = () => $('uploadBtn').click();
     $('starterCam').onclick = () => $('shutter').click();
     $('starterSample').onclick = () => $('startSample').click();
-    $('vlogBtn').onclick = openVlog;
-    Store.get('music').then((m) => { if (m && m.blob) { Music.setFile(m.blob, m.name); syncMotion(); } }).catch(() => {});
+    bindHome();
     Store.get('styles').then((list) => { if (Array.isArray(list)) myStyles = list; syncStyles(); }).catch(() => syncStyles());
     Store.get('scanPresets').then((list) => { if (Array.isArray(list)) { userPresets = list; buildScanGrid(); syncScan(); } }).catch(() => {});
     markSeg($('modeSeg'), mode);

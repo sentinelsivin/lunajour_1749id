@@ -1,9 +1,9 @@
-// Новые функции карточки без экрана: фаза луны, дневник, варианты, живое движение, раскладки печати.
+// Новые функции карточки без экрана: фаза луны, дневник, варианты, раскладки печати.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './load.mjs';
 
-const { Moon, Journal, Variants, Live, Print } = load('moon.js', 'journal.js', 'variants.js', 'live.js', 'print.js');
+const { Moon, Journal, Variants, Print } = load('moon.js', 'journal.js', 'variants.js', 'print.js');
 
 test('фаза луны: известные новолуния, четверти и полнолуния', () => {
   /* даты из астрономических таблиц */
@@ -92,43 +92,6 @@ test('варианты: одно зерно — те же варианты, то
   assert.ok(!usable.has('none') && !usable.has('hand-place') && !usable.has('own-mask'));
   /* в коллаже фигура не меняется */
   assert.ok(Variants.make(4, 1, { ...cat, collage: true }).every((v) => v.motif === null));
-});
-
-test('живая карточка: движение замыкается по кругу и не меняет исходное', () => {
-  const slots = [{ src: {}, x: 0.1, y: 0, zoom: 1.2 }, { src: null, x: 0, y: 0, zoom: 1 }];
-  const layers = [{ type: 'sticker', x: 0.5, y: 0.5, size: 0.2, rot: 0 }, { type: 'ink', x: 0.3, y: 0.3 }];
-  for (const kind of ['drift', 'breathe', 'parallax', 'sway']) {
-    const s = { motion: { live: kind, dur: 4 }, layers };
-    const at0 = Live.apply(s, slots, 0);
-    const atEnd = Live.apply(s, slots, 4);
-    const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${kind}: ${a} ≠ ${b}`);
-    at0.slots.forEach((sl, i) => { close(sl.x, atEnd.slots[i].x); close(sl.zoom, atEnd.slots[i].zoom); });
-    at0.s.layers.forEach((l, i) => { close(l.x, atEnd.s.layers[i].x); close(l.rot || 0, atEnd.s.layers[i].rot || 0); });
-    /* где-то посередине что-то двигается */
-    const mid = Live.apply(s, slots, 1);
-    const moved = mid.slots[0].x !== 0.1 || mid.slots[0].zoom !== 1.2 || mid.s.layers[0].rot !== 0 || mid.s.layers[0].x !== 0.5;
-    assert.ok(moved, kind);
-    /* рисунок кистью и пустая ячейка стоят */
-    assert.equal(mid.s.layers[1], layers[1]);
-    assert.equal(mid.slots[1], slots[1]);
-  }
-  assert.equal(slots[0].x, 0.1);
-  assert.equal(layers[0].rot, 0);
-});
-
-test('живая карточка: фото не уезжает так, что видны края снимка', () => {
-  /* сдвиг на a доли кадра требует увеличения хотя бы на 2a */
-  for (const kind of ['drift', 'parallax']) {
-    for (let t = 0; t < 5; t += 0.1) {
-      const [sl] = Live.slotsAt(kind, [{ src: {}, x: 0, y: 0, zoom: 1 }], t, 5);
-      assert.ok(sl.zoom - 1 >= 2 * Math.max(Math.abs(sl.x), Math.abs(sl.y)) - 1e-9, `${kind} ${t}`);
-    }
-  }
-  /* без движения и без времени всё как было */
-  const s = { motion: { live: '', dur: 5 }, layers: [] };
-  const slots = [{ src: {}, x: 0, y: 0, zoom: 1 }];
-  assert.equal(Live.apply(s, slots, 1).slots, slots);
-  assert.equal(Live.apply({ ...s, motion: { live: 'drift', dur: 5 } }, slots, null).slots, slots);
 });
 
 test('зин: восемь страниц, каждая на своём месте, верхний ряд перевёрнут', () => {

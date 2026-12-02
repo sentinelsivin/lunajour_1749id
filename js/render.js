@@ -1550,8 +1550,6 @@
 
   function renderCard(ctx, s, slots, assets = {}, movePreview = null) {
     textIdx = 0;
-    /* живая карточка: в ролике фото плывёт за вырезами, стикеры качаются (js/live.js) */
-    if (sparkClock != null && s.motion && s.motion.live && window.Live) ({ s, slots } = window.Live.apply(s, slots, sparkClock));
     const W = ctx.canvas.width;
     const H = ctx.canvas.height;
     if (movePreview && sparkClock == null) {
