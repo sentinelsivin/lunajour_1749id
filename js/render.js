@@ -32,6 +32,11 @@
     { id: 'kraft', name: 'Крафт' },
     { id: 'squares', name: 'В клетку' },
     { id: 'lines', name: 'В линейку' },
+    /* настоящее кружево с фото: белые нити на прозрачном фоне (templates/papers), под ними цвет бумаги */
+    { id: 'lace-roses', name: 'Кружево с розами', src: 'templates/papers/lace-roses.webp' },
+    { id: 'lace-chantilly', name: 'Шантильи', src: 'templates/papers/lace-chantilly.webp' },
+    { id: 'lace-garden', name: 'Гипюр', src: 'templates/papers/lace-garden.webp' },
+    { id: 'lace-trellis', name: 'Кружевная сетка', src: 'templates/papers/lace-trellis.webp' },
     { id: 'own', name: 'Своя картинка' },
   ];
 
@@ -368,6 +373,9 @@
       x.fillStyle = color;
       x.fillRect(0, 0, w, h);
       const ink = luminance(color) > 0.45 ? '0,0,0' : '255,255,255';
+      /* бумага-картинка: пока она грузится, лист просто цветной */
+      const pic = paperImage(type);
+      if (pic) { drawLaceImage(x, pic, color, w, h); return c; }
 
       if (type === 'crumple') {
         /* грани смятого листа: случайные треугольники светлее и темнее основы */
@@ -529,8 +537,54 @@
     }
   }
 
+  /* ---------- бумага-картинка (кружево): грузится один раз, потом карточка перерисовывается ---------- */
+  const paperImages = new Map();
+  function paperImage(type) {
+    const p = PAPERS.find((x) => x.id === type);
+    if (!p || !p.src) return null;
+    let rec = paperImages.get(type);
+    if (!rec) {
+      const img = new Image();
+      rec = { img, ready: false };
+      paperImages.set(type, rec);
+      img.onload = () => { rec.ready = true; if (lutListener) lutListener(type); };
+      img.src = p.src;
+    }
+    return rec.ready ? rec.img : null;
+  }
+  /* Кружево поверх цвета. Обычный лист — «по заполнению», без шва. Очень широкий (карусель) — по высоте листа,
+     и кружево повторяется с отражением, чтобы стык не был виден. Под нитями мягкая тень: нить приподнята над тканью. */
+  function drawLaceImage(x, img, color, w, h) {
+    const ar = img.naturalWidth / img.naturalHeight;
+    const tile = w / h > ar * 1.8;
+    const k = tile ? h / img.naturalHeight : Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const iw = img.naturalWidth * k;
+    const ih = img.naturalHeight * k;
+    const lace = canvas(w, h);
+    const lx = lace.getContext('2d');
+    if (!tile) lx.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    else {
+      for (let i = 0, at = 0; at < w; i++, at += iw) {
+        lx.save();
+        if (i % 2) { lx.translate(at + iw, 0); lx.scale(-1, 1); lx.drawImage(img, 0, 0, iw, h); }
+        else lx.drawImage(img, at, 0, iw, h);
+        lx.restore();
+      }
+    }
+    /* тень по форме нитей через shadowBlur: ctx.filter в Safari не работает */
+    const u = Math.min(w, h) / 1080;
+    x.save();
+    x.shadowColor = `rgba(0,0,0,${luminance(color) > 0.7 ? 0.5 : 0.32})`;
+    x.shadowBlur = Math.max(1, 2.2 * u);
+    x.shadowOffsetX = 1.2 * u;
+    x.shadowOffsetY = 1.8 * u;
+    x.drawImage(lace, 0, 0);
+    x.restore();
+  }
+
   function drawPaper(type, color, w, h) {
-    return paperCache(`${type}|${color}|${w}x${h}`, () => paintPaper(type, color, w, h));
+    const img = paperImage(type);
+    return paperCache(`${type}|${color}|${w}x${h}|${img ? 1 : 0}`, () => paintPaper(type, color, w, h));
   }
 
   /* ---------- маска мотива ---------- */
