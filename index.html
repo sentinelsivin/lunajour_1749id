@@ -50,8 +50,8 @@
         <div class="group card-only"><button class="btn" id="variantsBtn" type="button">Подобрать варианты</button>
           <p class="hint">Девять разных фигур, бумаг и цветов на этом фото. Понравился — нажми на него.</p>
         </div>
-        <div class="group card-only"><button class="btn" id="retake" type="button">Другое фото, то же оформление</button>
-          <p class="hint">Снять или выбрать новое фото, а фигуры, цвет, эффекты и подпись оставить.</p>
+        <div class="group card-only"><button class="btn" id="stylesBtn" type="button">Мои стили</button>
+          <p class="hint">Всё оформление карточки без фото: сохранить текущее или надеть сохранённое одним нажатием.</p>
         </div>
         <div class="group" id="stickerSheetBox" hidden><button class="btn" id="stickerSheetBtn" type="button">Лист стикеров для печати</button>
           <p class="hint">Стикеры этой карточки на листе A4 с белым контуром и линией реза. Надписи и рисунок не попадают.</p>
@@ -64,7 +64,7 @@
         <button class="btn" id="journalBtn" type="button">Дневник по дням</button>
         <button class="btn" id="feedBtn" type="button">План ленты</button>
         <span class="menu-head">Для блога</span>
-        <button class="btn" id="brandBtn" type="button">Мой набор: ник и цвета</button>
+        <button class="btn" id="brandBtn" type="button">Мой набор: ник, цвета, шрифты</button>
         <div class="group"><span class="label">Безопасные зоны</span>
           <div class="seg zones" id="zoneSeg" role="radiogroup" aria-label="Безопасные зоны">
             <button type="button" data-v="">Нет</button>
@@ -91,6 +91,7 @@
         <button class="btn" id="keysBtn" type="button">Клавиши</button>
         <button class="btn" id="backupBtn" type="button">Резервная копия всего</button>
         <button class="btn" id="memoryBtn" type="button">Память на устройстве</button>
+        <button class="btn" id="reportBtn" type="button">Сообщить о проблеме</button>
   </div>
 
   <div class="more-menu keys-sheet" id="keysSheet" role="dialog" aria-label="Клавиши" hidden>
@@ -310,6 +311,18 @@
             <button class="btn small" id="multiDelete" type="button">Удалить</button>
           </div>
           <label class="slider">Размер вместе<input id="multiSize" type="range" data-def="1" min="0.4" max="2" step="0.01" value="1"></label>
+          <div class="group"><span class="label">Выровнять</span>
+            <div class="chips align-chips" id="multiAlign">
+              <button type="button" data-a="left" title="По левому краю">⇤</button>
+              <button type="button" data-a="centerX" title="По центру по горизонтали">↔</button>
+              <button type="button" data-a="right" title="По правому краю">⇥</button>
+              <button type="button" data-a="top" title="По верху">⤒</button>
+              <button type="button" data-a="middle" title="По середине по вертикали">↕</button>
+              <button type="button" data-a="bottom" title="По низу">⤓</button>
+              <button type="button" data-a="spreadX" title="Распределить поровну по горизонтали">⋯ ↔</button>
+              <button type="button" data-a="spreadY" title="Распределить поровну по вертикали">⋮ ↕</button>
+            </div>
+          </div>
         </div>
         <div class="group" id="layerTools" hidden>
           <!-- быстрые действия с выбранным; «Выше» и «Ниже» спрятаны: порядок меняется в полосе слоёв, клавиши [ и ] работают -->
@@ -318,7 +331,12 @@
             <button class="btn small" id="layerFlip" type="button">Отразить</button>
             <button class="btn small" id="layerUp" type="button" title="Выше (])" hidden>Выше</button>
             <button class="btn small" id="layerDown" type="button" title="Ниже ([)" hidden>Ниже</button>
+            <button class="btn small" id="layerLock" type="button" title="Закреплённый слой не двигается пальцем">Закрепить</button>
             <button class="btn small" id="layerDelete" type="button" title="Удалить (Delete)">Удалить</button>
+          </div>
+          <div class="chips align-chips" id="layerAlign">
+            <button type="button" data-a="centerX" title="По центру карточки по горизонтали">↔ по центру</button>
+            <button type="button" data-a="middle" title="По центру карточки по вертикали">↕ по центру</button>
           </div>
           <div class="chips" id="layerSub"></div>
           <div class="group" data-sub="look">
@@ -427,6 +445,16 @@
       </section>
 
       <section class="panel" data-panel="paper" hidden>
+        <div class="group" id="paperPosGroup"><span class="label">Где лежит бумага</span>
+          <div class="seg layouts" data-seg="paperPos">
+            <button type="button" data-v="bottom"><i class="lay col"><b class="f"></b><b class="p"></b></i>Снизу</button>
+            <button type="button" data-v="top"><i class="lay col"><b class="p"></b><b class="f"></b></i>Сверху</button>
+            <button type="button" data-v="left"><i class="lay"><b class="p"></b><b class="f"></b></i>Слева</button>
+            <button type="button" data-v="right"><i class="lay"><b class="f"></b><b class="p"></b></i>Справа</button>
+            <button type="button" data-v="pieces"><i class="lay"><b class="p"></b></i>Только бумага</button>
+            <button type="button" data-v="photo"><i class="lay"><b class="f"></b></i>Только фото</button>
+          </div>
+        </div>
         <div class="thumbs papers" id="paperList"></div>
         <div class="thumbs" id="templateGrid"></div>
         <div class="group"><span class="label">Цвет бумаги</span>
@@ -679,16 +707,6 @@
       </section>
 
       <section class="panel" data-panel="format" hidden>
-        <div class="group" id="paperPosGroup"><span class="label">Где лежит бумага</span>
-          <div class="seg layouts" data-seg="paperPos">
-            <button type="button" data-v="bottom"><i class="lay col"><b class="f"></b><b class="p"></b></i>Снизу</button>
-            <button type="button" data-v="top"><i class="lay col"><b class="p"></b><b class="f"></b></i>Сверху</button>
-            <button type="button" data-v="left"><i class="lay"><b class="p"></b><b class="f"></b></i>Слева</button>
-            <button type="button" data-v="right"><i class="lay"><b class="f"></b><b class="p"></b></i>Справа</button>
-            <button type="button" data-v="pieces"><i class="lay"><b class="p"></b></i>Только бумага</button>
-            <button type="button" data-v="photo"><i class="lay"><b class="f"></b></i>Только фото</button>
-          </div>
-        </div>
         <div class="group"><span class="label">Размер карточки</span>
           <div class="ratios" id="ratioList"></div>
         </div>
@@ -798,18 +816,6 @@
   <p class="hint" id="vlogExportNote">Ролик записывается в реальном времени: минута влога займёт минуту. Не сворачивай вкладку, пока идёт запись.</p>
 </dialog>
 
-<dialog class="sheet" id="retakeSheet" aria-labelledby="retakeTitle">
-  <div class="sheet-head">
-    <h2 id="retakeTitle">Другое фото, то же оформление</h2>
-    <button class="btn small" id="retakeClose" type="button">Закрыть</button>
-  </div>
-  <div class="sheet-list">
-    <button class="btn primary" id="retakeKeep" type="button">Снять, оформление оставить</button>
-    <button class="btn" id="retakeGallery" type="button">Из галереи, оформление оставить</button>
-    <button class="btn" id="retakeFresh" type="button">Начать с нуля</button>
-  </div>
-  <p class="hint">Оформление: формат, бумага, фигура, коллаж, эффекты, цвет, сканер, стикеры и подпись.</p>
-</dialog>
 <dialog class="sheet search-sheet" id="searchSheet" aria-label="Найти функцию">
   <input id="searchInput" type="search" placeholder="Что найти: блёстки, музыка, ник…" autocomplete="off" aria-label="Что найти">
   <div class="search-list" id="searchList" role="listbox"></div>
@@ -850,8 +856,9 @@
     <button class="btn small primary" id="worksClose" type="button">Готово</button>
   </div>
   <div class="sheet-body">
-    <span class="label">Карточка</span>
+    <span class="label">Карточки</span>
     <div class="works-list" id="worksCard"></div>
+    <p class="hint" id="worksCardEmpty">Незаконченных карточек нет. Сохранённые картинки лежат в дневнике.</p>
     <span class="label">Ролики</span>
     <div class="works-list" id="worksVlogs"></div>
     <p class="hint" id="worksVlogsEmpty">Роликов пока нет.</p>
@@ -883,6 +890,7 @@
       <p class="journal-meta" id="journalMeta"></p>
       <div class="row">
         <button class="btn small" id="journalSave" type="button">Сохранить картинку</button>
+        <button class="btn small" id="journalEdit" type="button" hidden>Открыть для правки</button>
         <button class="btn small" id="journalDel" type="button">Убрать из дневника</button>
       </div>
     </div>
@@ -982,6 +990,7 @@
 <script src="js/fonts.js"></script>
 <script src="js/sounds.js"></script>
 <script src="js/backup.js"></script>
+<script src="js/align.js"></script>
 <script src="js/journal.js"></script>
 <script src="js/variants.js"></script>
 <script src="js/print.js"></script>

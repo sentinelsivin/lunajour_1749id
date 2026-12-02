@@ -3,7 +3,7 @@
   const { CATEGORIES, MOTIFS, SYMBOLS, DEMO_PIECES, WORD_FONTS, ORBIT_STYLES, makeRng, byId } = window.Motifs;
   const Render = window.Render;
   const { RATIOS, PAPERS, FONTS, renderCard, sampleScene, layout, slotFrame, canvas, clearMasks, paintPaper, drawCover, luminance } = window.Render;
-  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print, Backup } = window;
+  const { Camera, Export, Store, Templates, I18n, Collages, Scanner, Journal, Moon, Variants, Print, Backup, Align } = window;
   const { t } = I18n;
 
   const $ = (id) => document.getElementById(id);
@@ -513,7 +513,7 @@
         ctx.setLineDash([8, 6]);
         ctx.strokeRect(-b.w / 2 - 6, -b.h / 2 - 6, b.w + 12, b.h + 12);
         ctx.restore();
-        if (!multiMode) {
+        if (!multiMode && !l.locked) {
           const handles = stickerHandles(l), u = handles.unit;
           ctx.save(); ctx.setLineDash([]); ctx.lineWidth = 1.5 * u; ctx.strokeStyle = '#6c9fe0';
           ctx.beginPath(); ctx.moveTo(handles.anchor.x, handles.anchor.y); ctx.lineTo(handles.rotate.x, handles.rotate.y); ctx.stroke();
@@ -995,10 +995,52 @@
     clearTimeout(draftTimer);
     draftTimer = setTimeout(writeDraft, 700);
   }
+  /* ---------- карточки: несколько незаконченных, каждая под своим номером ----------
+     card-<номер> — сама карточка с фото (номер — state.cid), 'cards' — список для «Моих работ»,
+     'currentCard' — открытая последней (её предлагает главный экран). Старый одиночный 'draft' переезжает сам.
+     Вместе с карточкой хранится история отмены: «Отменить» работает и после перезагрузки. */
+  let cardsIndex = [];
+  const cardKey = (id) => `card-${id}`;
+  const HIST_KEEP = 25;
+  async function loadCards() {
+    const list = await Store.get('cards');
+    cardsIndex = Array.isArray(list) ? list : [];
+    const old = await Store.get('draft');
+    if (old && old.slots) {
+      const id = (old.state && old.state.cid) || newCid();
+      old.state = { ...old.state, cid: id };
+      if (await Store.set(cardKey(id), old)) {
+        if (!cardsIndex.some((x) => x.id === id)) cardsIndex.unshift({ id, updated: Date.now(), title: (old.state.note && old.state.note.title) || '', thumb: '' });
+        await Store.set('cards', cardsIndex);
+        await Store.set('currentCard', id);
+        await Store.del('draft');
+      }
+    }
+  }
+  async function currentDraft() {
+    const id = await Store.get('currentCard');
+    const d = id ? await Store.get(cardKey(id)) : null;
+    return d && d.slots && draftWorthKeeping(d) ? d : null;
+  }
   /* черновик пишется сразу: перед уходом на главный экран или в ролик */
-  function writeDraft() {
-    if (phase !== 'edit') return Promise.resolve(false);
-    return Store.set('draft', {
+  async function writeDraft() {
+    if (phase !== 'edit') return false;
+    const data = draftData();
+    /* пустой пример без оформления в список не кладём */
+    if (!draftWorthKeeping(data)) return false;
+    const id = state.cid;
+    if (!(await Store.set(cardKey(id), data))) return false;
+    const title = state.note.title === SAMPLE_TITLE ? '' : state.note.title || '';
+    let thumb = '';
+    try { thumb = styleThumb(); } catch { /* без миниатюры */ }
+    cardsIndex = [{ id, updated: Date.now(), title, thumb }, ...cardsIndex.filter((x) => x.id !== id)];
+    await Store.set('cards', cardsIndex);
+    await Store.set('currentCard', id);
+    return true;
+  }
+  function draftData() {
+    return {
+        hist: { past: past.slice(-HIST_KEEP), future: future.slice(-HIST_KEEP) },
         state,
         mode,
         slots: slots.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })),
@@ -1007,7 +1049,7 @@
         stickers: Object.entries(assets.stickerBlobs).filter(([id]) => !id.startsWith('c') || state.layers.some((l) => l.img === id)),
         series: series ? { i: series.i, items: series.items.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })) } : null,
         spare: spare.map((s) => ({ x: s.x, y: s.y, zoom: s.zoom, flip: s.flip, turn: s.turn, tilt: s.tilt || 0, blob: s.src && s.src.blob, kind: s.src && s.src.kind })),
-      });
+      };
   }
 
   async function restoreDraft(draft) {
@@ -1095,6 +1137,12 @@
     syncAll();
     goEdit();
     resetHistory();
+    /* история отмены этой карточки: снимки настроек; фото прошлых шагов после перезагрузки не возвращаются */
+    if (draft.hist && Array.isArray(draft.hist.past)) {
+      past.push(...draft.hist.past.filter((x) => typeof x === 'string'));
+      future = Array.isArray(draft.hist.future) ? draft.hist.future.filter((x) => typeof x === 'string') : [];
+      syncHistory();
+    }
     if (wasVideo) setTimeout(() => toast(t('Музыка и движение теперь в ролике. Эта карточка станет роликом одной кнопкой.'), { label: t('Сделать роликом'), run: makeVideo }), 700);
   }
 
@@ -1475,32 +1523,8 @@
     exportButtons(false);
   }
 
-  /* ---------- новый снимок: оставить оформление или начать с нуля ---------- */
-  function startFresh() {
-    clearTimeout(draftTimer);
-    Store.del('draft');
-    endSeries();
-    /* новая карточка: прежние снимки и запас коллажа не нужны */
-    slots = [];
-    spare = [];
-    const ratio = state.ratio;
-    state = { ...defaults(), ratio };
-    /* сначала экран съёмки: тогда сброс коллажа не запишет пустой черновик */
-    setPhase('shoot');
-    setCollage('');
-    resetHistory();
-    resetSlots();
-    syncAll();
-    openCamera(Camera.start).then((ok) => { if (!ok) syncStarter(); });
-  }
-
   function bindPhotos() {
-    const sheet = $('retakeSheet');
-    $('retake').onclick = () => { setMore(false); sheet.showModal(); };
-    $('retakeClose').onclick = () => sheet.close();
-    $('retakeKeep').onclick = () => { sheet.close(); reshootPhoto(); };
-    $('retakeGallery').onclick = () => { sheet.close(); pickReplacement(); };
-    $('retakeFresh').onclick = () => { sheet.close(); startFresh(); };
+    $('stylesBtn').onclick = () => { setMore(false); openTool('styles'); };
     $('photoReplace').onclick = pickReplacement;
     $('photoReshoot').onclick = reshootPhoto;
     $('seriesPrev').onclick = () => goSeries(-1);
@@ -1547,11 +1571,11 @@
       box.hidden = true;
       restoreDraft(draft).catch(() => toast(t('Черновик не открылся.')));
     };
-    /* «Новая» забывает черновик, иначе он предлагался бы при каждом запуске; передумать можно во всплывашке */
+    /* «Новая» больше не предлагает эту карточку на старте, но она остаётся в «Моих работах» */
     $('resumeNew').onclick = () => {
       box.hidden = true;
-      Store.del('draft');
-      toast(t('Черновик удалён.'), { label: t('Восстановить'), run: () => { Store.set('draft', draft).catch(() => {}); showResume(draft); } });
+      Store.del('currentCard');
+      toast(t('Карточка осталась в «Моих работах».'), { label: t('Мои работы'), run: openWorks });
     };
   }
   /* черновик стоит предлагать, если в нём своё фото или хоть какое-то оформление, а не пустой пример */
@@ -1639,9 +1663,10 @@
       /* как слой назван в списке: что это на самом деле, а не всегда «Стикер» */
       const kind = l.type === 'ink' ? t('Рисунок') : l.drawLabel ? `${t('Выноска')}: ${l.text || ''}` : l.type === 'text' ? `${t('Текст')}: ${l.text || ''}`
         : l.vec && Render.DOODLES.some(([id]) => id === l.vec) ? t('Дудл') : l.img ? t('Своя картинка') : t('Стикер');
-      b.setAttribute('aria-label', kind);
+      b.setAttribute('aria-label', l.locked ? `${kind} (${t('закреплён')})` : kind);
       b.title = b.getAttribute('aria-label');
       b.append(Render.layerThumb(l, assets, 112));
+      if (l.locked) { const lock = document.createElement('i'); lock.className = 'layer-lock'; lock.textContent = '🔒'; b.append(lock); }
       list.append(b);
     }
   }
@@ -5142,6 +5167,7 @@
     $('multiTools').hidden = !multiMode;
     $('multiCount').textContent = `${t('Выбрано')}: ${multi.size}`;
     ['multiCopy', 'multiDelete', 'multiNone', 'multiSize', 'multiUp', 'multiDown'].forEach((id) => { $(id).disabled = !multi.size; });
+    $('multiAlign').querySelectorAll('button').forEach((b) => { b.disabled = multi.size < (b.dataset.a.startsWith('spread') ? 3 : 2); });
     $('multiToggle').hidden = state.layers.length < 2 && !multiMode;
   }
 
@@ -5156,6 +5182,8 @@
     const isText = l.type === 'text';
     $('textTools').hidden = !isText;
     $('layerFlip').hidden = isText;
+    $('layerLock').textContent = t(l.locked ? 'Открепить' : 'Закрепить');
+    $('layerLock').classList.toggle('primary', !!l.locked);
     /* эффект наклейки включается у каждого стикера отдельно; у рисунка кистью его нет */
     const isInk = l.type === 'ink';
     $('dieTools').hidden = isText || isInk;
@@ -5244,6 +5272,8 @@
       for (let i = state.layers.length - 1; i >= 0; i--) {
         const l = state.layers[i];
         if (only && !only(l)) continue;
+        /* закреплённый слой пальцем не берётся: его выбирают в полосе слоёв */
+        if (l.locked) continue;
         const b = window.Render.layerBox(ctx, l, assets, card.width, card.height);
         const dx = px - l.x * card.width;
         const dy = py - l.y * card.height;
@@ -5260,7 +5290,7 @@
       e.preventDefault();
       pointers.set(e.pointerId, e);
       try { card.setPointerCapture(e.pointerId); } catch {}
-      if (pointers.size === 2 && layerAt(selectedLayer)) {
+      if (pointers.size === 2 && layerAt(selectedLayer) && !layerAt(selectedLayer).locked) {
         const [a, b] = [...pointers.values()];
         const l = layerAt(selectedLayer);
         commitHistory();
@@ -5270,7 +5300,7 @@
       }
       const [px, py] = toCard(e);
       const selected = !multiMode && layerAt(selectedLayer);
-      if (selected) {
+      if (selected && !selected.locked) {
         const handles = stickerHandles(selected);
         const kind = ['rotate', 'resize'].find(k => Math.hypot(px - handles[k].x, py - handles[k].y) <= 22 * handles.unit);
         if (kind) {
@@ -5424,6 +5454,39 @@
     $('layerSize').oninput = (e) => editLayer({ size: Number(e.target.value) }, true);
     $('layerRot').oninput = (e) => editLayer({ rot: (Number(e.target.value) * Math.PI) / 180 }, true);
     $('layerFlip').onclick = () => editLayer({ flip: !layerAt(selectedLayer).flip });
+    $('layerLock').onclick = () => {
+      const l = layerAt(selectedLayer);
+      if (!l) return;
+      editLayer({ locked: !l.locked });
+      toast(t(l.locked ? 'Слой откреплён: снова двигается пальцем.' : 'Слой закреплён: пальцем не сдвинется. Выбрать его можно в полосе слоёв.'));
+    };
+    /* выравнивание: один слой — по карточке, несколько — между собой (js/align.js) */
+    const alignLayers = (ids, mode) => {
+      const W = card.width, H = card.height;
+      const boxes = ids.map((i) => {
+        const l = state.layers[i];
+        const b = Render.layerBox(ctx, l, assets, W, H);
+        return { x: l.x * W, y: l.y * H, w: b.w, h: b.h };
+      });
+      const at = Align.align(boxes, mode, W, H);
+      commitHistory();
+      state.layers = state.layers.map((l, i) => {
+        const k = ids.indexOf(i);
+        return k < 0 ? l : { ...l, x: at[k].x / W, y: at[k].y / H };
+      });
+      syncLayerTools();
+      update();
+      if (window.tick) window.tick(8);
+    };
+    $('layerAlign').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && selectedLayer >= 0) alignLayers([selectedLayer], b.dataset.a);
+    });
+    $('multiAlign').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || multi.size < 2) return;
+      alignLayers([...multi].sort((x, y) => x - y), b.dataset.a);
+    });
     bindCut();
     $('dieSeg').addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -6015,6 +6078,7 @@
         const entry = {
           id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
           sig: `${one.s.cid}|${photoSig(one.slots)}`,
+          cid: one.s.cid,
           date: isoDay(one.s.note.date) ? one.s.note.date : today(),
           at: Date.now(),
           mood: one.s.note.mood || '',
@@ -6154,6 +6218,10 @@
       });
     }
     $('journalMeta').textContent = [dayName(entry.date), entry.title, entry.mood, moonText(entry.date)].filter(Boolean).join(' · ');
+    /* сохранённую карточку можно открыть и поправить, если она ещё лежит на устройстве */
+    $('journalEdit').hidden = true;
+    if (entry.cid) Store.get(cardKey(entry.cid)).then((d) => { if (journalPick === entry.id) $('journalEdit').hidden = !d; });
+    $('journalEdit').onclick = () => { $('journalSheet').close(); openCard(entry.cid); };
     /* сначала миниатюра, потом полная картинка из памяти */
     const img = $('journalImg');
     img.src = entry.thumb;
@@ -6460,8 +6528,8 @@
     resetHistory();
     resetSlots();
     syncAll();
-    const draft = await Store.get('draft');
-    if (draft && draft.slots && draftWorthKeeping(draft)) showResume(draft);
+    const draft = await currentDraft();
+    if (draft) showResume(draft);
   }
   function workRow(thumb, name, meta, label, run) {
     const row = document.createElement('div');
@@ -6492,22 +6560,33 @@
     setMore(false);
     const box = $('worksCard');
     box.replaceChildren();
-    const draft = await Store.get('draft');
-    if (phase === 'edit') {
-      box.append(workRow(styleThumb(), t('Эта карточка'), t('Открыта сейчас'), t('Вернуться'), () => $('worksSheet').close()));
-    } else if (draft && draft.slots && draftWorthKeeping(draft)) {
-      const first = (draft.slots || []).find((x) => x.blob && x.kind !== 'video');
-      box.append(workRow(first ? URL.createObjectURL(first.blob) : '', t('Незаконченная карточка'), t('Можно продолжить с того же места.'), t('Продолжить'), () => {
+    if (phase === 'edit') { clearTimeout(draftTimer); await writeDraft(); }
+    const fmtDay = (ms) => new Date(ms).toLocaleDateString(I18n.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' });
+    cardsIndex.forEach((c) => {
+      const open = phase === 'edit' && c.id === state.cid;
+      const row = workRow(c.thumb, c.title || t('Карточка'), open ? t('Открыта сейчас') : fmtDay(c.updated), open ? t('Вернуться') : t('Открыть'), () => {
         $('worksSheet').close();
-        $('resumeCard').hidden = true;
-        restoreDraft(draft).catch(() => toast(t('Черновик не открылся.')));
-      }));
-    } else {
-      const p = document.createElement('p');
-      p.className = 'hint';
-      p.textContent = t('Незаконченной карточки нет. Сохранённые карточки лежат в дневнике.');
-      box.append(p);
-    }
+        if (!open) openCard(c.id);
+      });
+      /* удалить можно любую, кроме открытой: второе нажатие подтверждает */
+      if (!open) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn small';
+        del.textContent = '×';
+        del.title = t('Удалить карточку');
+        del.setAttribute('aria-label', `${t('Удалить карточку')}: ${c.title || fmtDay(c.updated)}`);
+        del.onclick = async () => {
+          if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = t('Точно?'); setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = '×'; } }, 3000); return; }
+          await deleteCard(c.id);
+          row.remove();
+          $('worksCardEmpty').hidden = cardsIndex.length > 0;
+        };
+        row.append(del);
+      }
+      box.append(row);
+    });
+    $('worksCardEmpty').hidden = cardsIndex.length > 0;
     const list = $('worksVlogs');
     list.replaceChildren();
     const vlogs = window.Vlog ? await window.Vlog.list() : [];
@@ -6520,6 +6599,21 @@
     });
     $('worksVlogsEmpty').hidden = list.children.length > 0;
     $('worksSheet').showModal();
+  }
+  /* открыть карточку из «Моих работ» или дневника; открытая сейчас сначала записывается */
+  async function openCard(id) {
+    const d = await Store.get(cardKey(id));
+    if (!d || !d.slots) { toast(t('Эта карточка не нашлась на устройстве.')); return; }
+    if (phase === 'edit') { clearTimeout(draftTimer); await writeDraft(); }
+    $('resumeCard').hidden = true;
+    Camera.stop();
+    restoreDraft(d).catch(() => toast(t('Карточка не открылась.')));
+  }
+  async function deleteCard(id) {
+    await Store.del(cardKey(id));
+    cardsIndex = cardsIndex.filter((x) => x.id !== id);
+    await Store.set('cards', cardsIndex);
+    if ((await Store.get('currentCard')) === id) await Store.del('currentCard');
   }
   function bindHome() {
     $('homeBtn').onclick = goHome;
@@ -6716,7 +6810,7 @@
       const s = Backup.summary(backupFound.entries);
       const when = backupFound.at ? longDate(backupFound.at) : '';
       const parts = [
-        s.card && t('незаконченная карточка'),
+        s.cards && `${t('карточек')}: ${s.cards}`,
         s.vlogs && `${t('роликов')}: ${s.vlogs}`,
         s.journal && `${t('карточек в дневнике')}: ${s.journal}`,
         s.styles && `${t('стилей')}: ${s.styles}`,
@@ -6765,6 +6859,86 @@
     $('backupOpen').onclick = () => $('fileBackup').click();
     $('fileBackup').onchange = (e) => { readBackup(e.target.files[0]); e.target.value = ''; };
     $('backupApply').onclick = applyBackup;
+  }
+
+  /* ---------- данные не стираются, обновления видны, ошибки записываются ---------- */
+  /* Браузер вправе сам удалить данные сайта, когда на телефоне мало места. Просим так не делать сразу при запуске. */
+  function keepData() {
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((ok) => ok || navigator.storage.persist()).catch(() => {});
+    } catch { /* старый браузер: просто без просьбы */ }
+  }
+
+  /* Вышло обновление: build.mjs кладёт номер выкладки в version.txt. Сверяем при запуске и при возвращении в приложение. */
+  let appVersion = '';
+  let updateShown = false;
+  async function checkUpdate() {
+    /* на компьютере разработчика номера выкладки нет: он появляется только в сборке для сайта */
+    if (updateShown || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+    try {
+      const res = await fetch(`version.txt?${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const v = (await res.text()).trim();
+      if (!/^\d+$/.test(v)) return;
+      if (!appVersion) { appVersion = v; return; }
+      if (v === appVersion) return;
+      updateShown = true;
+      toast(t('Вышло обновление Lunajour.'), { label: t('Перезапустить'), run: async () => { clearTimeout(draftTimer); await writeDraft().catch(() => {}); location.reload(); } });
+      clearTimeout(toastTimer);
+    } catch { /* нет сети: проверим в другой раз */ }
+  }
+
+  /* Ошибки пишутся только на устройстве (последние 30). «Сообщить о проблеме» сохраняет отчёт файлом,
+     его можно отправить разработчику. Сам по себе отчёт никуда не уходит. */
+  const ERR_KEY = 'lunajour-errors';
+  function logError(message, stack) {
+    try {
+      const list = JSON.parse(localStorage.getItem(ERR_KEY) || '[]');
+      const where = `${phase}${tab ? `/${tab}` : ''}${window.Vlog && window.Vlog.isOpen ? '/vlog' : ''}`;
+      list.push({ at: new Date().toISOString(), where, message: String(message || '').slice(0, 300), stack: String(stack || '').split('\n').slice(0, 6).join('\n') });
+      localStorage.setItem(ERR_KEY, JSON.stringify(list.slice(-30)));
+    } catch { /* без памяти браузера */ }
+  }
+  async function saveReport() {
+    setMore(false);
+    let errors = [];
+    try { errors = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch { /* нет записей */ }
+    let space = '';
+    try {
+      const e = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+      if (e) space = `${Math.round((e.usage || 0) / 1048576)} / ${Math.round((e.quota || 0) / 1048576)} MB`;
+    } catch { /* неизвестно */ }
+    const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted().catch(() => null) : null;
+    const vlogs = window.Vlog ? await window.Vlog.list().catch(() => []) : [];
+    const lines = [
+      'Lunajour — отчёт о проблеме',
+      `Дата: ${new Date().toISOString()}`,
+      `Версия: ${appVersion || 'локальная'}`,
+      `Браузер: ${navigator.userAgent}`,
+      `Экран: ${screen.width}×${screen.height}, окно ${innerWidth}×${innerHeight}, плотность ${devicePixelRatio}`,
+      `Язык: ${I18n.lang}, тема: ${document.documentElement.dataset.theme || 'dark'}, установлено: ${matchMedia('(display-mode: standalone)').matches ? 'да' : 'нет'}`,
+      `Память: ${space || 'неизвестно'}, защищена от очистки: ${persisted == null ? 'неизвестно' : persisted ? 'да' : 'нет'}`,
+      `Карточек: ${cardsIndex.length}, роликов: ${vlogs.filter((x) => x.clips).length}, в дневнике: ${journal.length}`,
+      `Сейчас: ${phase}${tab ? `/${tab}` : ''}`,
+      '',
+      errors.length ? `Ошибки (${errors.length}):` : 'Ошибок не записано.',
+      ...errors.map((e) => `— ${e.at} [${e.where}] ${e.message}${e.stack ? `\n${e.stack.replace(/^/gm, '    ')}` : ''}`),
+      '',
+      'Что случилось (допиши своими словами):',
+      '',
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+    const how = await deliver([blob], [`lunajour-report-${today()}.txt`]);
+    if (how !== 'cancelled') toast(t('Отчёт сохранён. Допиши в нём, что случилось, и отправь разработчику.'));
+  }
+  function bindCare() {
+    window.addEventListener('error', (e) => logError(e.message, e.error && e.error.stack));
+    window.addEventListener('unhandledrejection', (e) => logError(e.reason && (e.reason.message || e.reason), e.reason && e.reason.stack));
+    $('reportBtn').onclick = saveReport;
+    keepData();
+    checkUpdate();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+    setInterval(() => { if (!document.hidden) checkUpdate(); }, 30 * 60 * 1000);
   }
 
   /* ---------- привязка событий ---------- */
@@ -7005,8 +7179,8 @@
     { id: 'photo', name: 'Фото', tabs: [['photo', 'Кадр']] },
     { id: 'color', name: 'Цвет', tabs: [['color', 'Цвет']] },
     { id: 'fx', name: 'Эффекты', tabs: [['motif', 'Фигуры'], ['fx', 'Эффекты'], ['film', 'Блёстки и плёнка']] },
-    { id: 'layout', name: 'Макет', tabs: [['collage', 'Коллаж'], ['paper', 'Бумага'], ['format', 'Размер']] },
-    { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок'], ['styles', 'Мои стили']] },
+    { id: 'layout', name: 'Макет', tabs: [['collage', 'Коллаж'], ['paper', 'Бумага'], ['format', 'Формат']] },
+    { id: 'text', name: 'Декор', tabs: [['note', 'Подпись'], ['layers', 'Стикеры и надписи'], ['draw', 'Рисунок']] },
   ];
   const lastTab = {};
   const secOf = (id) => SECTIONS.find((x) => x.tabs.some(([tb]) => tb === id));
@@ -7087,8 +7261,8 @@
     ['Фаза луны', 'луна фаза полнолуние moon phase', 'note', 'noteMoon'],
     ['Задание дня', 'задание идея что снять prompt daily idea', '#journal', 'journalPrompt'],
     ['Безопасные зоны', 'сторис reels tiktok кнопки обрезка safe zones', '#more', 'zoneSeg'],
-    ['Мои стили', 'стиль сохранить оформление шаблон styles', 'styles', 'styleGrid'],
-    ['Другое фото, то же оформление', 'новый снимок новое фото камера new photo', '#more', 'retake'],
+    ['Мои стили', 'стиль сохранить оформление шаблон styles', '#styles', 'styleGrid'],
+    ['Другое фото, то же оформление', 'новый снимок новое фото камера заменить new photo replace', 'photo', 'photoReplace'],
     ['Сбросить оформление', 'начать заново сбросить очистить reset', '#more', 'resetCard'],
     ['Язык', 'english русский language', '#more', 'langSeg'],
     ['Тема', 'светлая тёмная темная оформление light dark theme', '#more', 'themeSeg'],
@@ -7097,7 +7271,7 @@
     ['Сохранить', 'экспорт скачать сохранить поделиться save export share', '#save', null],
     ['Клавиши', 'горячие клавиши shortcuts keys', '#keys', null],
   ];
-  const WHERE = { '#backup': 'Меню ⋯', '#works': 'Главный экран', '#newvideo': 'Главный экран', '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
+  const WHERE = { '#styles': 'Меню ⋯ → Эта карточка', '#backup': 'Меню ⋯', '#works': 'Главный экран', '#newvideo': 'Главный экран', '#brand': 'Меню ⋯ → Мой набор', '#feed': 'Меню ⋯', '#journal': 'Меню ⋯ → Дневник', '#variants': 'Меню ⋯', '#more': 'Меню ⋯', '#keys': 'Меню ⋯', '#video': 'Над карточкой', '#el': 'Справа над карточкой', '#save': 'Сохранить' };
   const placeOf = (where) => {
     if (WHERE[where]) return t(WHERE[where]);
     const sec = secOf(where);
@@ -7172,6 +7346,7 @@
     else if (where === '#feed') openFeed();
     else if (where === '#journal') openJournal();
     else if (where === '#works') openWorks();
+    else if (where === '#styles') { setMore(false); openTool('styles'); }
     else if (where === '#backup') openBackup();
     else if (where === '#newvideo') openVlog({ fresh: true });
     else if (where === '#variants') openVariants();
@@ -7223,7 +7398,8 @@
     if (sec) lastTab[sec.id] = tab;
     syncSecTabs();
     const btn = sec && document.querySelector(`#tools [data-sec="${sec.id}"]`);
-    $('toolTitle').textContent = btn ? btn.querySelector('span').textContent : '';
+    /* панель вне разделов (мои стили из меню ⋯): заголовок по самой панели */
+    $('toolTitle').textContent = btn ? btn.querySelector('span').textContent : tab === 'styles' ? t('Мои стили') : '';
     /* открытая вкладка всегда видна в полосе, даже если до неё надо было листать */
     if (btn) requestAnimationFrame(() => btn.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     $('scanSub').hidden = !(scanOpen() && state.scan.on);
@@ -7428,6 +7604,7 @@
     bindBack();
     bindFonts();
     bindBackup();
+    bindCare();
     $('panelTipOk').onclick = () => { $('panelTip').hidden = true; };
     bindKeyboard();
     Store.get('styles').then((list) => { if (Array.isArray(list)) myStyles = list; syncStyles(); }).catch(() => syncStyles());
@@ -7439,10 +7616,9 @@
     whenFontsReady();
     resetHistory();
 
-    const draft = await Store.get('draft');
-    if (draft && draft.slots && draftWorthKeeping(draft)) {
-      if (phase === 'shoot') showResume(draft);
-    }
+    await loadCards().catch(() => {});
+    const draft = await currentDraft();
+    if (draft && phase === 'shoot') showResume(draft);
     takeShared();
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     if ('serviceWorker' in navigator && !local) navigator.serviceWorker.register('sw.js').catch(() => {});
