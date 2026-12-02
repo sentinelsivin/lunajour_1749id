@@ -2124,9 +2124,10 @@
   /* Свой стиль: всё оформление карточки без снимков. Рамки вокруг людей, кисть и рамки сканера
      привязаны к конкретному фото, поэтому в стиль не идут, свои картинки-стикеры тоже. */
   let myStyles = [];
-  function styleState() {
+  /* withImages: свои картинки-стикеры остаются в слоях (для ролика из карточки: их файлы едут следом) */
+  function styleState(withImages = false) {
     const s = JSON.parse(JSON.stringify(state));
-    s.layers = s.layers.filter((l) => !l.img);
+    if (!withImages) s.layers = s.layers.filter((l) => !l.img);
     s.marks = {};
     s.fx = { ...s.fx, boxes: [], brush: [] };
     s.fx2 = { ...s.fx2, boxes: [], brush: [] };
@@ -6418,13 +6419,15 @@
         const items = series && series.items.length > 1 ? (series.items[series.i] = slots[0], series.items) : slots.slice(0, 1);
         files = [];
         for (let k = 0; k < items.length; k++) if (items[k] && items[k].src) files.push(await slotFile(items[k], k));
-        cardState = styleState();
+        cardState = styleState(true);
       }
       if (!files.length) return;
       clearTimeout(draftTimer);
       await writeDraft();
       const title = state.note.title === SAMPLE_TITLE ? '' : state.note.title;
-      openVlog({ start: { files, card: cardState, ratio: state.ratio, name: title } });
+      /* свои картинки-стикеры едут вместе с карточкой */
+      const stickers = cardState ? [...new Set(cardState.layers.filter((l) => l.img).map((l) => l.img))].map((id) => [id, assets.stickerBlobs[id]]).filter(([, b]) => b) : [];
+      openVlog({ start: { files, card: cardState, stickers, ratio: state.ratio, name: title } });
     } catch {
       toast(t('Не получилось сделать ролик из этой карточки.'));
     }

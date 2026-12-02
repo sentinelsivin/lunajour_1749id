@@ -21,6 +21,7 @@
     q.clips.forEach((c) => {
       c.media = id(c.media);
       if (c.shape && c.shape.mask) c.shape.mask = id(c.shape.mask);
+      ((c.card && c.card.layers) || []).forEach((l) => { if (l.img) l.img = id(l.img); });
     });
     (q.overlays || []).forEach((o) => {
       if (o.layer && o.layer.img) o.layer.img = id(o.layer.img);

@@ -136,11 +136,13 @@ window.Vlog = (function () {
       lost = new Set(Object.keys(p.media).filter((id) => !keys.has(`vlog-m-${id}`) && !Engine.inMemory(id)));
     } catch { lost = new Set(); }
   }
+  /* новый ролик называется датой: «2 декабря», второй за день — «2 декабря (2)» */
   function freshName() {
-    const base = t('Влог');
-    let n = index.list.length + 1;
-    while (index.list.some((x) => x.name === `${base} ${n}`)) n++;
-    return `${base} ${n}`;
+    const base = new Date().toLocaleDateString(window.I18n && window.I18n.lang === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' });
+    if (!index.list.some((x) => x.name === base)) return base;
+    let n = 2;
+    while (index.list.some((x) => x.name === `${base} (${n})`)) n++;
+    return `${base} (${n})`;
   }
 
   async function load() {
@@ -1269,15 +1271,11 @@ window.Vlog = (function () {
     }
     /* Разделы те же, что в редакторе карточки, и в том же порядке, плюс «Монтаж» и «Звук».
        Ничего не выбрано: раздел для всего ролика, а вкладки, которым нужен клип, берут клип под линией.
-       Выбран клип: те же разделы, но для него, и быстрые действия с ним в конце. */
+       Выбран клип: те же разделы, но для него; разрезать, копировать и удалить — в разделе «Клип». */
     const open = (g) => GROUPS[g].includes(sheet) || (desktop() && !sheet && !!c && g === 'g-look');
-    if (c) nav.append(toolBtn('back', 'Все клипы'));
+    /* «Готово» снимает выбор клипа: коротко, чтобы на телефоне все разделы помещались в ширину */
+    if (c) nav.append(toolBtn('back', 'Готово'));
     SECTION_ORDER.forEach((g) => nav.append(toolBtn(g, GROUP_NAMES[g], open(g))));
-    if (c) {
-      const acts = [toolBtn('split', 'Разрезать'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить')];
-      acts.forEach((b, k) => { b.classList.add('act'); if (!k) b.classList.add('act-first'); });
-      nav.append(...acts);
-    }
     /* без клипов разделам не с чем работать: они бледнее и при нажатии подсказывают, что делать */
     if (!p.clips.length) nav.querySelectorAll('button').forEach((b) => b.classList.toggle('idle', NEEDS_CLIPS.includes(b.dataset.tool)));
     requestAnimationFrame(() => { fadeTools(); nudgeTools(); });
@@ -1608,6 +1606,7 @@ window.Vlog = (function () {
     if (sel < 0) return;
     const i = sel;
     const was = p.overlays.length;
+    if (CLIP_SHEETS.includes(sheet)) sheet = '';
     commit(() => Timeline.remove(p, i));
     const lost = was - p.overlays.length;
     toast(lost ? `${t('Клип удалён. Вместе с ним убрано наложений')}: ${lost}.` : t('Клип удалён.'), 3500, true);
@@ -1750,7 +1749,7 @@ window.Vlog = (function () {
       body.append(row);
     };
     if (g === 'g-edit') acts([['add', '+ Клипы и фото'], ['split', 'Разрезать под линией'], ['projects', 'Мои влоги']]);
-    if (g === 'g-clip' && c && c.kind === 'video') acts([['pauses', 'Без пауз'], ['freeze', 'Стоп-кадр'], ['reverse', 'Реверс']]);
+    if (g === 'g-clip' && c) acts([['split', 'Разрезать'], ['dup', 'Копия'], ['del', 'Удалить'], ...(c.kind === 'video' ? [['pauses', 'Без пауз'], ['freeze', 'Стоп-кадр'], ['reverse', 'Реверс']] : [])]);
     if (id === 'textadd') {
       acts([['newText', '+ Надпись']]);
       body.append(el('p', 'hint', t('Надпись встанет под линией времени. Её можно двигать на просмотре, а длину менять на ленте.')));
@@ -3555,18 +3554,31 @@ window.Vlog = (function () {
 
   /* Ролик из карточки: её фото становятся клипами, а оформление карточки — их карточкой (видео играет внутри неё).
      Формат ролика как у карточки, если влог такой умеет. */
-  async function startWith({ files, card, ratio, name }) {
+  async function startWith({ files, card, stickers, ratio, name }) {
     if (ratio && RATIO_LIST.includes(ratio) && !p.clips.length) p.ratio = ratio;
+    /* свои картинки-стикеры карточки становятся файлами влога, а слои карточки ссылаются на их новые номера */
+    if (card && stickers && stickers.length) {
+      card = JSON.parse(JSON.stringify(card));
+      const map = {};
+      for (const [old, blob] of stickers) {
+        try {
+          const m = await Engine.importFile(new File([blob], `sticker-${old}.png`, { type: blob.type || 'image/png' }));
+          m.kind = 'sticker';
+          p.media[m.id] = m;
+          map[old] = m.id;
+        } catch { /* стикер не открылся: слой уйдёт без него */ }
+      }
+      card.layers = (card.layers || []).filter((l) => !l.img || map[l.img]).map((l) => (l.img ? { ...l, img: map[l.img] } : l));
+    }
     const before = new Set(p.clips.map((c) => c.id));
     await addFiles(files);
     const added = p.clips.filter((c) => !before.has(c.id));
     if (card && added.length) {
       commit(() => added.forEach((c) => { c.card = JSON.parse(JSON.stringify(card)); c.cardId = 'editor'; }));
     }
-    if (name) {
-      const e = entry();
-      if (e && !e.clips) { e.name = name; syncName(); }
-    }
+    /* пустой ролик получает имя: подпись карточки или дата */
+    const e = entry();
+    if (e && !e.clips) { e.name = name || freshName(); syncName(); }
     hist.clear();
     sel = -1;
     syncAll();

@@ -108,6 +108,14 @@ test('ненужные файлы: картинка своей фигуры кл
   assert.deepEqual([...Timeline.unused(p)], ['junk']);
 });
 
+test('ненужные файлы: свой стикер в карточке клипа не считается лишним', () => {
+  const p = project(['image', 3000]);
+  p.media.cs = { id: 'cs', kind: 'sticker' };
+  p.media.junk = { id: 'junk', kind: 'image' };
+  p.clips[0].card = { layers: [{ type: 'sticker', img: 'cs' }, { type: 'text', text: 'hi' }] };
+  assert.deepEqual([...Timeline.unused(p)], ['junk']);
+});
+
 test('новое фото добавляется без движения, у видео поля движения нет', () => {
   const p = project(['image', 3000], ['video', 2000, 5000]);
   assert.equal(p.clips[0].move, 'none');
