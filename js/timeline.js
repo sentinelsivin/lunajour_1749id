@@ -291,6 +291,8 @@ window.Timeline = (function () {
     (p.overlays || []).forEach((o) => { if (o.layer.img) used.add(o.layer.img); if (o.layer.media) used.add(o.layer.media); });
     /* своя фигура-вырез у клипа тоже файл */
     p.clips.forEach((c) => { if (c.shape && c.shape.mask) used.add(c.shape.mask); });
+    /* свои картинки-стикеры в карточке клипа */
+    p.clips.forEach((c) => ((c.card && c.card.layers) || []).forEach((l) => { if (l.img) used.add(l.img); }));
     if (p.music.fileId) used.add(p.music.fileId);
     return Object.keys(p.media).filter((id) => !used.has(id));
   }

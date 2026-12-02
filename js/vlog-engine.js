@@ -397,7 +397,9 @@ window.VlogEngine = (function () {
     s.note = { ...(s.note || {}), date: (s.note && s.note.date) || new Date().toLocaleDateString('sv-SE') };
     /* шторка «до / после» и надписи по времени живут в длине ролика карточки, во влоге их нет */
     s.motion = { ...(s.motion || {}), wipe: false, txt: '' };
-    s.layers = (s.layers || []).filter((l) => !l.img);
+    /* свои картинки-стикеры остаются, если их файлы лежат во влоге (карточка пришла кнопкой «Сделать роликом»);
+       пока картинка не загрузилась, слой просто не рисуется */
+    s.layers = s.layers || [];
     cardCache.set(clip, { card: clip.card, shape, lay, s });
     return s;
   }
@@ -426,7 +428,7 @@ window.VlogEngine = (function () {
     const id = clip.shape && clip.shape.motif === 'own-mask' ? clip.shape.mask : '';
     if (!id) return cardAssets;
     if (masks.has(id)) return masks.get(id);
-    image(id).then((img) => { if (img && !masks.has(id)) { masks.set(id, { stickers: {}, mask: maskOf(img), maskId: id }); changed(); } }).catch(() => {});
+    image(id).then((img) => { if (img && !masks.has(id)) { masks.set(id, { stickers, mask: maskOf(img), maskId: id }); changed(); } }).catch(() => {});
     return cardAssets;
   }
 
@@ -449,6 +451,7 @@ window.VlogEngine = (function () {
   }
   function paintCard(x, src, clip, t) {
     const s = cardOf(clip);
+    (s.layers || []).forEach((l) => { if (l.img) stickerReady(l.img); });
     const slot = { src: { kind: clip.kind === 'video' ? 'video' : 'image', el: src.el, sw: src.w, sh: src.h }, x: clip.cx || 0, y: clip.cy || 0, zoom: Math.max(1, clip.zoom || 1), flip: false, turn: 0, tilt: 0 };
     const n = s.collage && window.Collages && window.Collages.byId(s.collage) ? window.Collages.count(s.collage, s) : 1;
     const T = t / 1000;
@@ -558,7 +561,8 @@ window.VlogEngine = (function () {
   const OUT_MS = 300;
   const easeOut = (x) => 1 - Math.pow(1 - x, 3);
   const easeBack = (x) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
-  const stickers = {};
+  /* одни и те же картинки-стикеры для наложений и для стикеров внутри карточки клипа */
+  const stickers = cardAssets.stickers;
   const assets = { stickers };
   /* своя картинка-стикер лежит в базе, как фото: подгружаем при первом показе */
   function stickerReady(id) {
@@ -1026,6 +1030,9 @@ window.VlogEngine = (function () {
     if (p.clips.some((cl) => (cl.card && cl.card.collage) || (cl.layout && cl.layout.collage)) && window.Collages) await window.Collages.ready;
     await musicBuffer(p).catch(() => null);
     await Promise.all((p.overlays || []).filter((o) => o.layer.img).map((o) => image(o.layer.img).then((img) => { if (img) stickers[o.layer.img] = img; })));
+    /* свои картинки-стикеры внутри карточек клипов */
+    const cardImgs = new Set(p.clips.flatMap((cl) => ((cl.card && cl.card.layers) || []).map((l) => l.img).filter(Boolean)));
+    await Promise.all([...cardImgs].map((id) => image(id).then((img) => { if (img) stickers[id] = img; })));
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
   }
 

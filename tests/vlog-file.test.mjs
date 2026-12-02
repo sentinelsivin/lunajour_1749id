@@ -73,3 +73,13 @@ test('новые номера файлов: запись озвучки тоже
   assert.equal(q.overlays[2].layer.media, 'VO');
   assert.ok(q.media.VO);
 });
+
+test('новые номера файлов: свои стикеры в карточке клипа тоже переходят', () => {
+  const p = project();
+  p.media.cs = { id: 'cs', kind: 'sticker' };
+  p.clips[0].card = { layers: [{ type: 'sticker', img: 'cs' }, { type: 'sticker', emoji: '🌸' }] };
+  const q = VlogFile.remap(p, { cs: 'CS' });
+  assert.equal(q.clips[0].card.layers[0].img, 'CS');
+  assert.equal(q.clips[0].card.layers[1].img, undefined);
+  assert.ok(q.media.CS);
+});
