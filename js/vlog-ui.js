@@ -927,6 +927,7 @@ window.Vlog = (function () {
 
   function select(i) {
     multi.clear();
+    autoClip = false;
     if (i !== sel) pieceSel = -1;
     sel = i;
     if (i >= 0) { ov = ''; join = -1; }
@@ -1236,7 +1237,7 @@ window.Vlog = (function () {
     b.type = 'button';
     b.dataset.tool = id;
     if (on) b.classList.add('on');
-    b.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id] || ''}</svg><span></span>`;
+    b.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id] || ICONS[GROUP_ICONS[id]] || ''}</svg><span></span>`;
     b.querySelector('span').textContent = t(label);
     return b;
   }
@@ -1266,36 +1267,19 @@ window.Vlog = (function () {
       requestAnimationFrame(fadeTools);
       return;
     }
-    if (!c) {
-      nav.append(
-        toolBtn('add', 'Добавить'), toolBtn('auto', 'Собрать', sheet === 'auto'), toolBtn('split', 'Разрезать'), toolBtn('newText', 'Текст'), toolBtn('stickers', 'Стикеры', sheet === 'stickers'), toolBtn('newFx', 'Эффект'), toolBtn('voice', 'Озвучка', sheet === 'voice'), toolBtn('subs', 'Субтитры', sheet === 'subs'),
-        toolBtn('trans', 'Переход', sheet === 'trans'), toolBtn('music', 'Музыка', sheet === 'music'), toolBtn('format', 'Формат', sheet === 'format'),
-      );
-      /* без клипов этим инструментам не с чем работать: они бледнее и при нажатии подсказывают, что делать */
-      if (!p.clips.length) nav.querySelectorAll('button').forEach((b) => b.classList.toggle('idle', NEEDS_CLIPS.includes(b.dataset.tool)));
-      requestAnimationFrame(fadeTools);
-      return;
-    }
-    if (multiOn()) {
-      const list = targets();
-      nav.append(toolBtn('back', `${t('Снять выбор')} (${multi.size})`), toolBtn('look', 'Цвет', sheet === 'look'));
-      if (list.every((x) => x.kind === 'video')) nav.append(toolBtn('speed', 'Скорость', sheet === 'speed'), toolBtn('vol', 'Звук', sheet === 'vol'));
-      if (list.every((x) => x.kind === 'image')) nav.append(toolBtn('dur', 'Длина', sheet === 'dur'));
-      nav.append(toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
-      requestAnimationFrame(fadeTools);
-      return;
-    }
-    /* похожие настройки собраны в группы: одна кнопка, внутри шторки вкладки */
-    const open = (g) => GROUPS[g].includes(sheet) || (desktop() && !sheet && g === 'g-fx');
-    nav.append(toolBtn('back', 'Все клипы'), toolBtn('split', 'Разрезать'), toolBtn('frame', 'Кадр', sheet === 'frame'), toolBtn('g-dress', 'Оформление', open('g-dress')), toolBtn('g-fx', 'Эффекты', open('g-fx')));
-    if (c.kind === 'video') {
-      nav.append(toolBtn('speed', 'Скорость', sheet === 'speed'), toolBtn('vol', 'Звук', sheet === 'vol'));
-      /* эти три срабатывают сразу, без шторки: стоят отдельной группой */
-      const acts = [toolBtn('pauses', 'Без пауз'), toolBtn('freeze', 'Стоп-кадр'), toolBtn('reverse', 'Реверс')];
+    /* Разделы те же, что в редакторе карточки, и в том же порядке, плюс «Монтаж» и «Звук».
+       Ничего не выбрано: раздел для всего ролика, а вкладки, которым нужен клип, берут клип под линией.
+       Выбран клип: те же разделы, но для него, и быстрые действия с ним в конце. */
+    const open = (g) => GROUPS[g].includes(sheet) || (desktop() && !sheet && !!c && g === 'g-look');
+    if (c) nav.append(toolBtn('back', 'Все клипы'));
+    SECTION_ORDER.forEach((g) => nav.append(toolBtn(g, GROUP_NAMES[g], open(g))));
+    if (c) {
+      const acts = [toolBtn('split', 'Разрезать'), toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить')];
       acts.forEach((b, k) => { b.classList.add('act'); if (!k) b.classList.add('act-first'); });
       nav.append(...acts);
-    } else nav.append(toolBtn('dur', 'Длина', sheet === 'dur'));
-    nav.append(toolBtn('dup', 'Копия'), toolBtn('del', 'Удалить'));
+    }
+    /* без клипов разделам не с чем работать: они бледнее и при нажатии подсказывают, что делать */
+    if (!p.clips.length) nav.querySelectorAll('button').forEach((b) => b.classList.toggle('idle', NEEDS_CLIPS.includes(b.dataset.tool)));
     requestAnimationFrame(() => { fadeTools(); nudgeTools(); });
   }
   /* Первый раз за сеанс полоса клипа шире экрана: чуть сдвигаем её и возвращаем, чтобы было видно, что она листается. */
@@ -1308,11 +1292,32 @@ window.Vlog = (function () {
     setTimeout(() => nav.scrollTo({ left: 0, behavior: 'smooth' }), 650);
   }
 
-  /* группы инструментов клипа: какие шторки внутри и какая открывалась последней */
-  const GROUPS = { 'g-dress': ['card', 'layout', 'shape'], 'g-fx': ['look', 'fx', 'scan'] };
-  const groupLast = { 'g-dress': 'card', 'g-fx': 'look' };
-  const GROUP_NAMES = { 'g-dress': 'Оформление', 'g-fx': 'Эффекты' };
+  /* Разделы влога: какие вкладки внутри и какая открывалась последней. Названия и порядок как в карточке. */
+  const GROUPS = {
+    'g-edit': ['auto', 'trans'],
+    'g-clip': ['frame', 'speed', 'dur'],
+    'g-look': ['look'],
+    'g-fx': ['fx', 'shape', 'scan', 'fxtime'],
+    'g-dress': ['format', 'card', 'layout'],
+    'g-decor': ['textadd', 'stickers', 'subs'],
+    'g-sound': ['music', 'voice', 'vol'],
+  };
+  const SECTION_ORDER = ['g-edit', 'g-clip', 'g-look', 'g-fx', 'g-dress', 'g-decor', 'g-sound'];
+  const groupLast = { 'g-edit': 'auto', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'fx', 'g-dress': 'card', 'g-decor': 'textadd', 'g-sound': 'music' };
+  const GROUP_NAMES = { 'g-edit': 'Монтаж', 'g-clip': 'Клип', 'g-look': 'Цвет', 'g-fx': 'Эффекты', 'g-dress': 'Макет', 'g-decor': 'Декор', 'g-sound': 'Звук' };
+  const GROUP_ICONS = { 'g-edit': 'split', 'g-clip': 'frame', 'g-look': 'look', 'g-fx': 'fx', 'g-dress': 'layout', 'g-decor': 'stickers', 'g-sound': 'music' };
   const groupOf = (id) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(id)) || '';
+  /* клип, который настраивается: выбранный или тот, что под линией */
+  const clipAtHead = () => clip() || (p.clips.length ? p.clips[Timeline.at(p, Math.min(at, Math.max(0, total() - 1))).i] : null);
+  /* вкладки раздела, которые подходят клипу: у фото нет скорости и звука клипа, у видео нет длины показа */
+  function groupTabs(g) {
+    const c = clipAtHead();
+    return GROUPS[g].filter((v) => {
+      if (v === 'speed' || v === 'vol') return !!c && c.kind === 'video';
+      if (v === 'dur') return !c || c.kind === 'image';
+      return true;
+    });
+  }
 
   /* Оформление клипа можно скопировать и вставить на другой клип: цвет, эффект, сканер, карточка, макет, фигура.
      Кадр, обрезка, скорость и звук остаются у клипа свои. */
@@ -1352,7 +1357,7 @@ window.Vlog = (function () {
   }
 
   /* инструменты, которым нужен хотя бы один клип */
-  const NEEDS_CLIPS = ['split', 'newText', 'stickers', 'newFx', 'voice', 'subs', 'trans'];
+  const NEEDS_CLIPS = ['split', 'newText', 'stickers', 'newFx', 'voice', 'subs', 'trans', 'g-clip', 'g-look', 'g-fx', 'g-dress', 'g-decor', 'g-sound'];
   function runTool(id) {
     if (id === 'add') return $('vlogFiles').click();
     if (!p.clips.length && NEEDS_CLIPS.includes(id)) return toast(t('Сначала добавь клипы и фото.'));
@@ -1379,16 +1384,7 @@ window.Vlog = (function () {
     if (id === 'reverse') return reverseClip();
     if (id === 'newText') return addText();
     if (id === 'newFx') return addEffect();
-    if (id === 'trans') {
-      /* стык ближе всего к указателю */
-      if (p.clips.length < 2) { toast(t('Переход ставится между клипами: добавь хотя бы два.')); return; }
-      const st = Timeline.starts(p);
-      let best = 0;
-      for (let i = 1; i < st.length; i++) if (Math.abs(st[i] - at) < Math.abs(st[best + 1] - at)) best = i - 1;
-      /* встаём на этот стык: на просмотре и на ленте видно, какой переход меняется */
-      seekTo(st[best + 1]);
-      return selectJoin(best);
-    }
+    if (id === 'trans') return pickJoin();
     if (overlay() && (id === 'dup' || id === 'del')) {
       const o = overlay();
       if (id === 'del') { commit(() => { p.overlays = p.overlays.filter((x) => x.id !== o.id); }); toast(t('Удалено.'), 3500, true); return selectOv(''); }
@@ -1407,9 +1403,10 @@ window.Vlog = (function () {
     }
     if (id === 'del') return removeSel();
     if (GROUPS[id]) {
-      /* группа открывается на той вкладке, что была последней; повторное нажатие на телефоне закрывает */
+      /* раздел открывается на той вкладке, что была последней; повторное нажатие на телефоне закрывает */
       if (GROUPS[id].includes(sheet) && !desktop()) return openSheet('');
-      return openSheet(groupLast[id]);
+      const tabs = groupTabs(id);
+      return openSheet(tabs.includes(groupLast[id]) ? groupLast[id] : tabs[0]);
     }
     openSheet(sheet === id && !desktop() ? '' : id);
   }
@@ -1621,9 +1618,31 @@ window.Vlog = (function () {
   /* ---------- шторка настроек ---------- */
   const SHEETS = {
     music: 'Музыка', format: 'Формат', frame: 'Кадр', card: 'Карточка', layout: 'Макет', look: 'Цвет', fx: 'Эффект', scan: 'Сканер', shape: 'Фигура', speed: 'Скорость', vol: 'Звук клипа', dur: 'Длина показа', project: 'Влог',
-    projects: 'Мои влоги', subs: 'Субтитры', voice: 'Озвучка', voicevol: 'Голос', auto: 'Собрать за меня', text: 'Текст', stickers: 'Стикеры', ovfx: 'Эффект на время', ovscan: 'Сканер на время', style: 'Вид стикера', anim: 'Появление', trans: 'Переход',
+    projects: 'Мои влоги', subs: 'Субтитры', voice: 'Озвучка', voicevol: 'Голос', auto: 'Собрать', textadd: 'Текст', fxtime: 'Эффект на время', text: 'Текст', stickers: 'Стикеры', ovfx: 'Эффект на время', ovscan: 'Сканер на время', style: 'Вид стикера', anim: 'Появление', trans: 'Переход',
   };
+  /* стык ближе всего к указателю: на просмотре и на ленте видно, какой переход меняется */
+  function pickJoin() {
+    if (p.clips.length < 2) { sheet = 'trans'; join = -1; syncAll(); return; }
+    const st = Timeline.starts(p);
+    let best = 0;
+    for (let i = 1; i < st.length; i++) if (Math.abs(st[i] - at) < Math.abs(st[best + 1] - at)) best = i - 1;
+    seekTo(st[best + 1]);
+    selectJoin(best);
+  }
+  /* клип взят сам, потому что ничего не было выбрано: в шторке об этом сказано */
+  let autoClip = false;
   function openSheet(id) {
+    if (id === 'trans' && join < 0) return pickJoin();
+    /* настройке клипа нужен клип: берём тот, что под линией */
+    if (CLIP_SHEETS.includes(id) && !clip() && !multiOn() && p.clips.length) {
+      sel = Timeline.at(p, Math.min(at, Math.max(0, total() - 1))).i;
+      ov = '';
+      join = -1;
+      autoClip = true;
+      sheet = id;
+      syncAll();
+      return;
+    }
     sheet = id;
     syncSheet();
     syncTools();
@@ -1701,23 +1720,45 @@ window.Vlog = (function () {
     body.textContent = '';
     side.hidden = !id;
     if (!id) return;
-    const g = clip() && !multiOn() ? groupOf(id) : '';
+    const g = !multiOn() && !o ? groupOf(id) : '';
     $('vlogSheetTitle').textContent = t(g ? GROUP_NAMES[g] : SHEETS[id] || '');
     $('vlogSheetClose').hidden = desktop() && !sheet;
     if (g) {
       /* вкладки группы: переключаются без закрытия шторки */
       groupLast[g] = id;
       const tabs = el('div', 'seg vlog-group-tabs');
-      GROUPS[g].forEach((v) => {
+      groupTabs(g).forEach((v) => {
         const b = el('button', v === id ? 'on' : '', t(SHEETS[v]));
         b.type = 'button';
         b.onclick = () => openSheet(v);
         tabs.append(b);
       });
-      body.append(tabs);
-      body.append(styleRow());
+      if (groupTabs(g).length > 1) body.append(tabs);
+      if (clip() && ['g-look', 'g-fx', 'g-dress'].includes(g) && CLIP_SHEETS.includes(id)) body.append(styleRow());
     }
     const c = clip();
+    if (autoClip && c && CLIP_SHEETS.includes(id)) body.append(el('p', 'hint', t('Настраивается клип под линией. Для всего ролика — «Ко всем клипам» внизу.')));
+    /* быстрые действия раздела: срабатывают сразу, без своей шторки */
+    const acts = (list) => {
+      const row = el('div', 'row vlog-acts');
+      list.forEach(([tool, name]) => {
+        const b = el('button', 'btn small', t(name));
+        b.type = 'button';
+        b.onclick = () => runTool(tool);
+        row.append(b);
+      });
+      body.append(row);
+    };
+    if (g === 'g-edit') acts([['add', '+ Клипы и фото'], ['split', 'Разрезать под линией'], ['projects', 'Мои влоги']]);
+    if (g === 'g-clip' && c && c.kind === 'video') acts([['pauses', 'Без пауз'], ['freeze', 'Стоп-кадр'], ['reverse', 'Реверс']]);
+    if (id === 'textadd') {
+      acts([['newText', '+ Надпись']]);
+      body.append(el('p', 'hint', t('Надпись встанет под линией времени. Её можно двигать на просмотре, а длину менять на ленте.')));
+    }
+    if (id === 'fxtime') {
+      acts([['newFx', '+ Эффект на отрезок']]);
+      body.append(el('p', 'hint', t('Эффект ложится поверх ролика на время, как надпись, и может идти через несколько клипов. Эффект одного клипа — во вкладке «Эффект».')));
+    }
     if (multiOn() && c) body.append(el('p', 'hint', `${t('Выбрано')}: ${clipsText(multi.size)}. ${t('Настройка ляжет на все выбранные.')}`));
     if (id === 'project') {
       body.append(el('p', 'hint', t('Нажми на клип в ленте, чтобы настроить его. Перематывай полоской под просмотром или нажми на линейку времени над клипами.')));
@@ -2060,7 +2101,7 @@ window.Vlog = (function () {
   /* ---------- переходы ---------- */
   function sheetTrans(body) {
     if (join < 0 || join >= p.clips.length - 1) {
-      body.append(el('p', 'hint', t('Нажми на квадратик между двумя клипами на ленте.')));
+      body.append(el('p', 'hint', t(p.clips.length < 2 ? 'Переход ставится между клипами: добавь хотя бы два.' : 'Нажми на квадратик между двумя клипами на ленте.')));
       return;
     }
     const c = p.clips[join];
@@ -3496,6 +3537,10 @@ window.Vlog = (function () {
     hist.clear();
     sel = -1;
     sheet = '';
+    /* открыть влог из «Моих работ», начать новый или сразу собрать ролик из карточки */
+    if (opts.project && index.list.some((x) => x.id === opts.project) && opts.project !== projId) await openProject(opts.project);
+    else if ((opts.fresh || opts.start) && p.clips.length) await newProject();
+    if (opts.start) await startWith(opts.start);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     remindBackup();
     requestAnimationFrame(() => {
@@ -3506,6 +3551,32 @@ window.Vlog = (function () {
       syncAll();
       kick();
     });
+  }
+
+  /* Ролик из карточки: её фото становятся клипами, а оформление карточки — их карточкой (видео играет внутри неё).
+     Формат ролика как у карточки, если влог такой умеет. */
+  async function startWith({ files, card, ratio, name }) {
+    if (ratio && RATIO_LIST.includes(ratio) && !p.clips.length) p.ratio = ratio;
+    const before = new Set(p.clips.map((c) => c.id));
+    await addFiles(files);
+    const added = p.clips.filter((c) => !before.has(c.id));
+    if (card && added.length) {
+      commit(() => added.forEach((c) => { c.card = JSON.parse(JSON.stringify(card)); c.cardId = 'editor'; }));
+    }
+    if (name) {
+      const e = entry();
+      if (e && !e.clips) { e.name = name; syncName(); }
+    }
+    hist.clear();
+    sel = -1;
+    syncAll();
+    if (added.length) toast(t(card ? 'Карточка стала роликом: её оформление надето на клипы. Музыка — в «Звук», надписи — в «Декор».' : 'Ролик начат. Музыка — в «Звук», надписи — в «Декор».'), 6000);
+  }
+
+  /* список влогов для «Моих работ» на главном экране, без открытия самого влога */
+  async function list() {
+    const saved = await Store.get('vlogs');
+    return saved && Array.isArray(saved.list) ? saved.list : [];
   }
 
   /* влог живёт только в памяти браузера: если в нём много работы и давно не было копии файлом, напоминаем раз за открытие */
@@ -3541,5 +3612,5 @@ window.Vlog = (function () {
     if (open) syncAll();
   }
 
-  return { open: show, close, reset, get isOpen() { return open; } };
+  return { open: show, close, reset, list, get isOpen() { return open; } };
 })();

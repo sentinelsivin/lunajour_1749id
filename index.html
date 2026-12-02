@@ -34,7 +34,7 @@
     </div>
     <div class="top-side">
       <div class="history">
-        <button class="btn small vlog-entry" id="vlogBtn" type="button" aria-label="Влог: собрать ролик из клипов и фото" title="Влог: собрать ролик из клипов и фото"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1.5"/><path d="M2.5 7.5h15M2.5 12.5h15M6 4v3.5M10 4v3.5M14 4v3.5M6 12.5V16M10 12.5V16M14 12.5V16"/></svg><span>Влог</span></button>
+        <button class="btn small vlog-entry edit-only" id="homeBtn" type="button" aria-label="На главный экран" title="На главный экран: карточка останется черновиком"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V17H12.5v-4.5h-5V17H3z"/></svg><span>Главная</span></button>
         <button class="btn small icon" id="searchBtn" type="button" aria-label="Найти функцию" title="Найти функцию (Ctrl+K)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></button>
         <button class="btn small" id="undoBtn" type="button" aria-label="Отменить" title="Отменить (Ctrl+Z)" disabled>↶</button>
         <button class="btn small" id="redoBtn" type="button" aria-label="Вернуть" title="Вернуть (Ctrl+Shift+Z)" disabled>↷</button>
@@ -46,12 +46,24 @@
   </header>
 
   <div class="more-menu" id="moreMenu" hidden>
-        <span class="menu-head">Дневник</span>
-        <div class="group"><button class="btn" id="journalBtn" type="button">Дневник по дням</button>
-          <p class="hint">Сохранённые карточки по дням месяца: настроение, фаза луны, итог месяца и зин для печати.</p>
+        <span class="menu-head card-only">Эта карточка</span>
+        <div class="group card-only"><button class="btn" id="variantsBtn" type="button">Подобрать варианты</button>
+          <p class="hint">Девять разных фигур, бумаг и цветов на этом фото. Понравился — нажми на него.</p>
         </div>
-        <span class="menu-head">Для блога</span>
+        <div class="group card-only"><button class="btn" id="retake" type="button">Другое фото, то же оформление</button>
+          <p class="hint">Снять или выбрать новое фото, а фигуры, цвет, эффекты и подпись оставить.</p>
+        </div>
+        <div class="group" id="stickerSheetBox" hidden><button class="btn" id="stickerSheetBtn" type="button">Лист стикеров для печати</button>
+          <p class="hint">Стикеры этой карточки на листе A4 с белым контуром и линией реза. Надписи и рисунок не попадают.</p>
+        </div>
+        <div class="group card-only"><button class="btn" id="resetCard" type="button">Сбросить оформление</button>
+          <p class="hint">Карточка вернётся к чистому виду, загруженные фото останутся. Передумаешь: «Отменить».</p>
+        </div>
+        <span class="menu-head">Мои работы</span>
+        <button class="btn" id="worksBtn" type="button">Мои работы: карточка и ролики</button>
+        <button class="btn" id="journalBtn" type="button">Дневник по дням</button>
         <button class="btn" id="feedBtn" type="button">План ленты</button>
+        <span class="menu-head">Для блога</span>
         <button class="btn" id="brandBtn" type="button">Мой набор: ник и цвета</button>
         <div class="group"><span class="label">Безопасные зоны</span>
           <div class="seg zones" id="zoneSeg" role="radiogroup" aria-label="Безопасные зоны">
@@ -62,19 +74,6 @@
             <button type="button" data-v="tiktok">TikTok</button>
           </div>
           <p class="hint">Розовым видно, что закроют кнопки и подписи. «Сетка»: что останется в профиле. В файл не попадает.</p>
-        </div>
-        <span class="menu-head">Эта карточка</span>
-        <div class="group"><button class="btn" id="retake" type="button">Другое фото, то же оформление</button>
-          <p class="hint">Снять или выбрать новое фото, а фигуры, цвет, эффекты и подпись оставить.</p>
-        </div>
-        <div class="group"><button class="btn" id="variantsBtn" type="button">Подобрать варианты</button>
-          <p class="hint">Девять разных фигур, бумаг и цветов на этом фото. Понравился — нажми на него.</p>
-        </div>
-        <div class="group" id="stickerSheetBox" hidden><button class="btn" id="stickerSheetBtn" type="button">Лист стикеров для печати</button>
-          <p class="hint">Стикеры этой карточки на листе A4 с белым контуром и линией реза. Надписи и рисунок не попадают.</p>
-        </div>
-        <div class="group"><button class="btn" id="resetCard" type="button">Сбросить оформление</button>
-          <p class="hint">Карточка вернётся к чистому виду, загруженные фото останутся. Передумаешь: «Отменить».</p>
         </div>
         <span class="menu-head">Приложение</span>
         <div class="group"><span class="label" id="themeLabel">Тема</span>
@@ -126,11 +125,7 @@
     <button class="expand compare edit-only" id="compareBtn" type="button" aria-label="Сравнить с исходным фото" title="Нажми: шторка до и после. Удерживай: без эффектов и цвета (пробел)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
     <div class="countdown" id="countdown" hidden></div>
     <div class="out-bar" id="outBar" hidden>
-      <div class="seg" id="outSeg" role="radiogroup" aria-label="Что делаем">
-        <button type="button" data-v="photo">Фото</button>
-        <button type="button" data-v="video">Ролик</button>
-      </div>
-      <button type="button" id="playBtn" aria-label="Смотреть с начала, с музыкой" title="Смотреть с начала, с музыкой" aria-pressed="false" hidden>▶</button>
+      <button class="btn small" id="makeVideo" type="button" title="Карточка станет роликом: музыка, движение, надписи и монтаж там">▶ Сделать роликом</button>
     </div>
     <div class="series-bar" id="seriesBar" hidden>
       <button type="button" id="seriesPrev" aria-label="Предыдущее фото" title="Предыдущее фото (←)">‹</button>
@@ -157,18 +152,24 @@
         <button type="button" data-v="photo">Фото</button>
         <button type="button" data-v="video">Видео 5 с</button>
         <button type="button" data-v="booth">Будка</button>
-        <button type="button" data-v="vlog">Влог</button>
       </div>
       <div class="starter" id="starter">
         <p class="starter-tag">Фото проступает сквозь звёзды, слова и узоры на бумаге. Всё остаётся на твоём устройстве.</p>
-        <div class="starter-prompt" id="starterPrompt">
-          <span class="starter-prompt-text"><b>Задание дня</b> <span id="promptText"></span></span>
-          <button class="btn small" id="promptGo" type="button">Снять по заданию</button>
+        <div class="home-make">
+          <button class="home-tile primary" id="starterPick" type="button"><b>Новая карточка</b><small>Картинка: фото, фигуры, бумага, подпись</small></button>
+          <button class="home-tile" id="homeVideo" type="button"><b>Новый ролик</b><small>Клипы и фото, музыка, монтаж</small></button>
         </div>
-        <button class="btn primary" id="starterPick" type="button">Выбрать фото или видео</button>
         <div class="row">
           <button class="btn" id="starterCam" type="button">Снять камерой</button>
           <button class="btn" id="starterSample" type="button">Попробовать на примере</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="homeWorks" type="button">Мои работы</button>
+          <button class="btn" id="homeJournal" type="button">Дневник</button>
+        </div>
+        <div class="starter-prompt" id="starterPrompt">
+          <span class="starter-prompt-text"><b>Задание дня</b> <span id="promptText"></span></span>
+          <button class="btn small" id="promptGo" type="button">Снять по заданию</button>
         </div>
       </div>
       <div class="shoot-row">
@@ -190,7 +191,6 @@
       <button type="button" data-sec="fx"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v4M10 14v4M2 10h4M14 10h4M4.5 4.5L7 7M13 13l2.5 2.5M15.5 4.5L13 7M7 13l-2.5 2.5"/></svg><span>Эффекты</span></button>
       <button type="button" data-sec="layout"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Макет</span></button>
       <button type="button" data-sec="text"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.9 4.1L14 8l-4.1 1.9L8 14l-1.9-4.1L2 8l4.1-1.9L8 2Zm7 10v6m-3-3h6"/></svg><span>Декор</span></button>
-      <button type="button" data-sec="video" hidden><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l9 6-9 6z"/><path d="M16.5 6.5c1 1 1 6 0 7" stroke-linecap="round"/></svg><span>Ролик</span></button>
     </nav>
     <div class="panel-head" id="panelHead">
       <button class="btn small" id="toolCancel" type="button" title="Отменить изменения в этом разделе">Отменить</button>
@@ -200,35 +200,6 @@
     <div class="chips sec-tabs" id="secTabs" hidden></div>
 
     <div class="panels">
-      <section class="panel" data-panel="motion" hidden>
-        <div class="group"><span class="label">Оживить карточку</span><div class="chips" id="liveKind"></div>
-          <p class="hint" id="liveHint">Фото тихо двигается за вырезами бумаги, стикеры качаются. Ролик зацикливается без скачка.</p>
-        </div>
-        <label class="slider">Длина ролика, секунд<input id="motDur" type="range" min="2" max="30" step="1" data-def="5" data-bind="motion.dur"></label>
-        <label class="slider" id="motPerField" hidden>Смена фото серии, секунд<input id="motPer" type="range" min="0.2" max="2" step="0.1" data-def="0.6" data-bind="motion.per"></label>
-        <div class="group"><span class="label">Музыка</span><div class="chips" id="musicChips"></div></div>
-        <div class="group" id="musicTools" hidden>
-          <label class="slider" id="musicStartField" hidden>С какой секунды трека<input id="musicStart" type="range" min="0" max="60" step="0.5" data-def="0" data-bind="motion.mStart"></label>
-          <label class="slider">Громкость<input id="musicVol" type="range" min="0" max="100" data-def="80" data-bind="motion.mVol"></label>
-        </div>
-        <div class="row"><button class="btn" id="musicPlay" type="button" aria-pressed="false">▶ Слушать с начала</button></div>
-        <label class="check"><input id="motWipe" type="checkbox" data-bind="motion.wipe">Шторка «до / после»</label>
-        <p class="hint">Слева исходное фото, справа обработка, линия ездит по кадру.</p>
-        <div class="group"><span class="label">Текст появляется</span><div class="chips" id="txtKind"></div></div>
-        <div class="group" id="txtTools" hidden>
-          <label class="slider">Первая надпись через, секунд<input id="txtAt" type="range" min="0" max="5" step="0.1" data-def="0.5" data-bind="motion.txtAt"></label>
-          <label class="slider">Следующая через, секунд<input id="txtGap" type="range" min="0.1" max="3" step="0.1" data-def="0.7" data-bind="motion.txtGap"></label>
-          <label class="check"><input id="txtAll" type="checkbox" data-bind="motion.txtAll">Стикеры тоже появляются по очереди</label>
-          <p class="hint">По очереди: подпись, место и дата, штамп, потом надписи. Пока открыт «Текст», всё видно целиком.</p>
-        </div>
-        <div class="group" id="motScan" hidden>
-          <div class="group"><span class="label">Сканер в ролике</span><div class="chips" id="scanMotion"></div></div>
-          <p class="hint" id="scanMotionHint"></p>
-          <label class="check"><input type="checkbox" data-bind="scan.anim">Живое сканирование: рамки появляются по одной, подписи печатаются</label>
-        </div>
-        <p class="hint" id="motFxHint" hidden>Глитч в ролике ломается заново несколько раз в секунду. Выключить: «Эффекты» → эффект → «Живой в видео».</p>
-        <p class="hint">Карточка двигается, как в ролике. Свой трек: MP3, M4A или WAV, в конце он плавно затихает.</p>
-      </section>
 
       <section class="panel" data-panel="motif">
         <div class="chips" id="motifCats"></div>
@@ -634,8 +605,9 @@
               <label class="field" id="scanStatusField">Статусы внизу<input type="text" maxlength="200" data-bind="scan.status" placeholder="Biometric identification ON"></label>
             </div>
             <div class="group" data-sub="video" hidden>
-              <p class="hint">Как сканер двигается в ролике, теперь настраивается в разделе «Ролик».</p>
-              <button class="btn" id="scanToVideo" type="button">Открыть «Ролик»</button>
+              <div class="group"><span class="label">Как сканер двигается, когда карточка станет роликом</span><div class="chips" id="scanMotion"></div></div>
+              <p class="hint" id="scanMotionHint"></p>
+              <label class="check"><input type="checkbox" data-bind="scan.anim">Живое сканирование: рамки появляются по одной, подписи печатаются</label>
             </div>
           </div>
         </div>
@@ -744,7 +716,7 @@
 <!-- Влог: монтаж нескольких клипов и фото в один ролик -->
 <div class="vlog" id="vlog" hidden>
   <header class="vlog-top">
-    <button class="btn small" id="vlogBack" type="button" aria-label="Назад к карточкам" title="Назад к карточкам">‹ Карточки</button>
+    <button class="btn small" id="vlogBack" type="button" aria-label="Назад" title="Назад">‹ Назад</button>
     <button class="vlog-title" id="vlogName" type="button" title="Мои влоги: новый, открыть, переименовать" aria-label="Мои влоги"><span id="vlogNameText">Влог</span><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
     <div class="vlog-history">
       <button class="btn small" id="vlogUndo" type="button" aria-label="Отменить" title="Отменить (Ctrl+Z)" disabled>↶</button>
@@ -849,6 +821,24 @@
     <p class="hint">Сначала эта карточка, дальше сохранённые раньше. Профиль показывает середину 3:4. Старые посты можно добавить скриншотами.</p>
   </div>
 </dialog>
+<dialog class="sheet" id="worksSheet" aria-labelledby="worksTitle">
+  <div class="sheet-head">
+    <h2 id="worksTitle">Мои работы</h2>
+    <button class="btn small primary" id="worksClose" type="button">Готово</button>
+  </div>
+  <div class="sheet-body">
+    <span class="label">Карточка</span>
+    <div class="works-list" id="worksCard"></div>
+    <span class="label">Ролики</span>
+    <div class="works-list" id="worksVlogs"></div>
+    <p class="hint" id="worksVlogsEmpty">Роликов пока нет.</p>
+    <div class="row">
+      <button class="btn" id="worksNewVideo" type="button">+ Новый ролик</button>
+      <button class="btn" id="worksJournal" type="button">Сохранённые карточки: дневник</button>
+    </div>
+    <p class="hint">Всё хранится только в этом браузере. Ролик можно сохранить копией файлом: в ролике нажми на его название.</p>
+  </div>
+</dialog>
 <dialog class="sheet journal-sheet" id="journalSheet" aria-labelledby="journalTitle">
   <div class="sheet-head">
     <h2 id="journalTitle">Дневник</h2>
@@ -930,13 +920,12 @@
   </div>
   <div class="sheet-list">
     <button class="btn primary" id="saveCard" type="button" title="Сохранить карточку (Ctrl+S)">Сохранить карточку</button>
-    <button class="btn" id="saveVideo" type="button">Сохранить видео</button>
     <button class="btn" id="feedFromExport" type="button">Как будет в ленте</button>
+    <button class="btn" id="exportToVideo" type="button">▶ Сделать роликом</button>
     <button class="btn" id="shareCard" type="button" hidden>Поделиться</button>
     <button class="btn primary" id="saveAll" type="button" hidden>Сохранить всю серию</button>
     <button class="btn" id="shareAll" type="button" hidden>Поделиться всей серией</button>
   </div>
-  <p class="hint" id="videoNote" hidden>Этот браузер не умеет записывать видео. Открой Lunajour в Chrome или Safari.</p>
   <p class="hint" id="exportStatus" role="status"></p>
 </dialog>
 
@@ -944,7 +933,6 @@
 <input id="filePhoto" type="file" accept="image/*,video/*,.mov,.m4v,.avi" multiple hidden>
 <input id="fileMore" type="file" accept="image/*,video/*,.mov,.m4v,.avi" multiple hidden>
 <input id="fileFeed" type="file" accept="image/*" multiple hidden>
-<input id="fileMusic" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden>
 <input id="fileBg" type="file" accept="image/*" hidden>
 <input id="fileMask" type="file" accept="image/*" hidden>
 <input id="fileSticker" type="file" accept="image/*" multiple hidden>
@@ -956,7 +944,6 @@
 <script src="js/effects.js"></script>
 <script src="js/scanner.js"></script>
 <script src="js/moon.js"></script>
-<script src="js/live.js"></script>
 <script src="js/render.js"></script>
 <script src="js/decor.js"></script>
 <script src="js/templates.js"></script>
