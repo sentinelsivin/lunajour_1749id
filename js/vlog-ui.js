@@ -1683,8 +1683,15 @@ window.Vlog = (function () {
     head.append(name, val);
     const input = el('input');
     Object.assign(input, { type: 'range', min, max, step, value });
+    const paint = () => {
+      const a = Number(min), b = Number(max);
+      const pct = b > a ? ((Number(input.value) - a) / (b - a)) * 100 : 0;
+      input.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    };
+    paint();
     let pushed = false;
     input.addEventListener('input', () => {
+      paint();
       if (!pushed) { hist.push(p); pushed = true; }
       const v = Number(input.value);
       val.textContent = show(v);
@@ -3756,6 +3763,40 @@ window.Vlog = (function () {
     $('vlogTools').addEventListener('scroll', fadeTools, { passive: true });
     $('vlogTools').onclick = (e) => { const b = e.target.closest('button'); if (b) runTool(b.dataset.tool); };
     $('vlogSheetClose').onclick = () => openSheet('');
+    /* ручка-свайп шторки влога на телефоне: вниз — закрыть, вверх — раскрыть, тап — переключить */
+    const vlogGrip = $('vlogGrip');
+    if (vlogGrip) {
+      const side = $('vlogSide');
+      let sy = 0, swiped = false, drag = false;
+      vlogGrip.addEventListener('pointerdown', (e) => {
+        sy = e.clientY;
+        swiped = false;
+        drag = true;
+        side.classList.add('dragging');
+        try { vlogGrip.setPointerCapture(e.pointerId); } catch {}
+      });
+      vlogGrip.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dy = e.clientY - sy;
+        if (Math.abs(dy) > 8) swiped = true;
+        if (dy > 0) side.style.transform = `translateY(${Math.round(dy)}px)`;
+      });
+      const finishGrip = (e) => {
+        if (!drag) return;
+        drag = false;
+        side.classList.remove('dragging');
+        side.style.transform = '';
+        const dy = e.clientY - sy;
+        if (dy > 48) { side.classList.remove('tall'); openSheet(''); }
+        else if (dy < -32) side.classList.add('tall');
+      };
+      vlogGrip.addEventListener('pointerup', finishGrip);
+      vlogGrip.addEventListener('pointercancel', finishGrip);
+      vlogGrip.addEventListener('click', () => {
+        if (!swiped) side.classList.toggle('tall');
+        swiped = false;
+      });
+    }
     $('vlogQuality').onclick = (e) => { const b = e.target.closest('button'); if (b) { quality = Number(b.dataset.v); try { localStorage.setItem('vlog-quality', String(quality)); } catch { /* без памяти браузера */ } markQuality(); } };
     $('vlogRecord').onclick = runExport;
     /* пока ролик записывается, закрыть вкладку или обновить её значит потерять запись: браузер переспросит */

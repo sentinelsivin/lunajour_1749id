@@ -1977,6 +1977,15 @@ window.I18n = (function () {
     'Шантильи': 'Chantilly',
     'Гипюр': 'Guipure',
     'Кружевная сетка': 'Lace trellis',
+    'Поиск': 'Search',
+    'Мои работы и блог': 'My works & blog',
+    'Перетащи фото или видео прямо в окно': 'Drop a photo or video anywhere here',
+    'или перетащи фото или видео прямо в окно': 'or drop a photo or video anywhere here',
+    'Фото, фигуры, коллаж': 'Photos, shapes, collage',
+    'Клипы, музыка, монтаж': 'Clips, music, editing',
+    'Работы': 'Works',
+    'Размер панели': 'Resize panel',
+    'Память': 'Storage',
   };
 
   const KEY = 'lunajour-lang';

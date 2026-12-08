@@ -35,7 +35,7 @@
     <div class="top-side">
       <div class="history">
         <button class="btn small vlog-entry edit-only" id="homeBtn" type="button" aria-label="На главный экран" title="На главный экран: карточка останется черновиком"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V17H12.5v-4.5h-5V17H3z"/></svg><span>Главная</span></button>
-        <button class="btn small icon" id="searchBtn" type="button" aria-label="Найти функцию" title="Найти функцию (Ctrl+K)"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></button>
+        <button class="btn small icon" id="searchBtn" type="button" aria-label="Найти функцию" title="Найти функцию (Ctrl+K)"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg><span class="search-label">Поиск</span><kbd class="search-kbd">Ctrl+K</kbd></button>
         <button class="btn small" id="undoBtn" type="button" aria-label="Отменить" title="Отменить (Ctrl+Z)" disabled>↶</button>
         <button class="btn small" id="redoBtn" type="button" aria-label="Вернуть" title="Вернуть (Ctrl+Shift+Z)" disabled>↷</button>
         <button class="btn small icon" id="moreBtn" type="button" aria-label="Ещё" title="Меню: план ленты, мой набор, стили, язык" aria-expanded="false" aria-controls="moreMenu">⋯</button>
@@ -59,12 +59,13 @@
         <div class="group card-only"><button class="btn" id="resetCard" type="button">Сбросить оформление</button>
           <p class="hint">Карточка вернётся к чистому виду, загруженные фото останутся. Передумаешь: «Отменить».</p>
         </div>
-        <span class="menu-head">Мои работы</span>
-        <button class="btn" id="worksBtn" type="button">Мои работы: карточка и ролики</button>
-        <button class="btn" id="journalBtn" type="button">Дневник по дням</button>
-        <button class="btn" id="feedBtn" type="button">План ленты</button>
-        <span class="menu-head">Для блога</span>
-        <button class="btn" id="brandBtn" type="button">Мой набор: ник, цвета, шрифты</button>
+        <span class="menu-head">Мои работы и блог</span>
+        <div class="menu-grid">
+          <button class="btn" id="worksBtn" type="button">Мои работы</button>
+          <button class="btn" id="journalBtn" type="button">Дневник</button>
+          <button class="btn" id="feedBtn" type="button">План ленты</button>
+          <button class="btn" id="brandBtn" type="button">Мой набор</button>
+        </div>
         <div class="group"><span class="label">Безопасные зоны</span>
           <div class="seg zones" id="zoneSeg" role="radiogroup" aria-label="Безопасные зоны">
             <button type="button" data-v="">Нет</button>
@@ -76,22 +77,26 @@
           <p class="hint">Розовым видно, что закроют кнопки и подписи. «Сетка»: что останется в профиле. В файл не попадает.</p>
         </div>
         <span class="menu-head">Приложение</span>
-        <div class="group"><span class="label" id="themeLabel">Тема</span>
-          <div class="seg" id="themeSeg" role="group" aria-labelledby="themeLabel">
-            <button type="button" data-v="dark" class="on" aria-pressed="true">Тёмная</button>
-            <button type="button" data-v="light" aria-pressed="false">Светлая</button>
+        <div class="menu-row-2">
+          <div class="group"><span class="label" id="themeLabel">Тема</span>
+            <div class="seg" id="themeSeg" role="group" aria-labelledby="themeLabel">
+              <button type="button" data-v="dark" class="on" aria-pressed="true">Тёмная</button>
+              <button type="button" data-v="light" aria-pressed="false">Светлая</button>
+            </div>
+          </div>
+          <div class="group"><span class="label">Язык</span>
+            <div class="seg lang" id="langSeg" role="radiogroup" aria-label="Язык">
+              <button type="button" data-v="ru">RU</button>
+              <button type="button" data-v="en">EN</button>
+            </div>
           </div>
         </div>
-        <div class="group"><span class="label">Язык</span>
-          <div class="seg lang" id="langSeg" role="radiogroup" aria-label="Язык">
-            <button type="button" data-v="ru">RU</button>
-            <button type="button" data-v="en">EN</button>
-          </div>
+        <div class="menu-grid">
+          <button class="btn" id="backupBtn" type="button">Резервная копия</button>
+          <button class="btn" id="memoryBtn" type="button">Память</button>
+          <button class="btn" id="keysBtn" type="button">Клавиши</button>
+          <button class="btn" id="reportBtn" type="button">Сообщить о проблеме</button>
         </div>
-        <button class="btn" id="keysBtn" type="button">Клавиши</button>
-        <button class="btn" id="backupBtn" type="button">Резервная копия всего</button>
-        <button class="btn" id="memoryBtn" type="button">Память на устройстве</button>
-        <button class="btn" id="reportBtn" type="button">Сообщить о проблеме</button>
   </div>
 
   <div class="more-menu keys-sheet" id="keysSheet" role="dialog" aria-label="Клавиши" hidden>
@@ -158,21 +163,23 @@
       <div class="starter" id="starter">
         <p class="starter-tag">Фото проступает сквозь звёзды, слова и узоры на бумаге. Всё остаётся на твоём устройстве.</p>
         <div class="home-make">
-          <button class="home-tile primary" id="starterPick" type="button"><b>Новая карточка</b><small>Картинка: фото, фигуры, бумага, подпись</small></button>
-          <button class="home-tile" id="homeVideo" type="button"><b>Новый ролик</b><small>Клипы и фото, музыка, монтаж</small></button>
+          <button class="home-tile primary" id="starterPick" type="button"><b>Новая карточка</b><small>Фото, фигуры, коллаж</small></button>
+          <button class="home-tile" id="homeVideo" type="button"><b>Новый ролик</b><small>Клипы, музыка, монтаж</small></button>
         </div>
-        <div class="row">
-          <button class="btn" id="starterCam" type="button">Снять камерой</button>
-          <button class="btn" id="starterSample" type="button">Попробовать на примере</button>
-        </div>
-        <div class="row">
-          <button class="btn" id="homeWorks" type="button">Мои работы</button>
-          <button class="btn" id="homeJournal" type="button">Дневник</button>
+        <div class="starter-quick">
+          <button type="button" id="starterCam"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="15" height="11" rx="2"/><circle cx="10" cy="10.5" r="2.8"/><path d="M7 5l1.2-2h3.6L13 5"/></svg><span>Камера</span></button>
+          <button type="button" id="starterSample"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.5 1.8 4.4 4.7.4-3.6 3.1 1.1 4.6-4-2.5-4 2.5 1.1-4.6-3.6-3.1 4.7-.4z"/></svg><span>Пример</span></button>
+          <button type="button" id="homeWorks"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8.5h14"/></svg><span>Работы</span></button>
+          <button type="button" id="homeJournal"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8h14"/></svg><span>Дневник</span></button>
         </div>
         <div class="starter-prompt" id="starterPrompt">
-          <span class="starter-prompt-text"><b>Задание дня</b> <span id="promptText"></span></span>
-          <button class="btn small" id="promptGo" type="button">Снять по заданию</button>
+          <button class="starter-prompt-btn" id="promptGo" type="button">
+            <span class="starter-prompt-dot" aria-hidden="true">✦</span>
+            <span class="starter-prompt-text"><b>Задание дня</b> <span id="promptText"></span></span>
+            <span class="starter-prompt-arrow" aria-hidden="true">›</span>
+          </button>
         </div>
+        <button class="starter-drop" id="starterDrop" type="button">или перетащи фото или видео прямо в окно</button>
       </div>
       <div class="shoot-row">
         <button class="btn small" id="uploadBtn" type="button">Галерея</button>
@@ -195,7 +202,7 @@
       <button type="button" data-sec="text"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.9 4.1L14 8l-4.1 1.9L8 14l-1.9-4.1L2 8l4.1-1.9L8 2Zm7 10v6m-3-3h6"/></svg><span>Декор</span></button>
     </nav>
     <div class="panel-head" id="panelHead">
-      <button class="btn small" id="toolCancel" type="button" title="Отменить изменения в этом разделе">Отменить</button>
+      <button class="btn small" id="toolCancel" type="button" title="Отменить изменения в этом разделе">Сбросить</button>
       <span class="panel-title" id="toolTitle"></span>
       <button class="btn small primary" id="toolDone" type="button" title="Оставить изменения и закрыть">Готово</button>
     </div>
@@ -754,6 +761,7 @@
     </div>
   </div>
   <aside class="vlog-side" id="vlogSide">
+    <button class="vlog-grip" id="vlogGrip" type="button" aria-label="Размер панели"><i></i></button>
     <div class="vlog-sheet-head"><b id="vlogSheetTitle"></b><button class="btn small" id="vlogSheetClose" type="button">Готово</button></div>
     <div class="vlog-sheet-body" id="vlogSheetBody"></div>
   </aside>

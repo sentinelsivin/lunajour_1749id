@@ -352,6 +352,7 @@
   const invalidate = () => {
     stickerMovePreview = null;
     dirty = true;
+    syncSecDots();
   };
   /* Рамка и маркеры сохраняют экранный размер при повороте телефона и смене высоты панели. */
   if ('ResizeObserver' in window) new ResizeObserver(invalidate).observe(card);
@@ -648,12 +649,14 @@
     if (!idle) $('resumeCard').hidden = true;
   }
 
+  const desktopDock = () => matchMedia('(min-width: 861px)').matches;
   function goEdit() {
     Camera.stop();
     sizeCanvas();
     setPhase('edit');
     finishReshoot();
     syncSeries();
+    if (desktopDock() && !tab) openTool(lastTab.color || 'color');
     scheduleDraft();
     if (promptPending) applyPrompt();
     else offerStyles();
@@ -5767,14 +5770,30 @@
   /* ---------- ряды, которые листаются вбок ----------
      На телефоне их листают пальцем. На компьютере колесо мыши крутит их вбок,
      а ещё их можно тянуть мышью, как пальцем. */
-  const STRIPS = '.thumbs, .chips, .swatches, .tools';
+  const STRIPS = '.thumbs, .chips, .swatches, .tools, .sec-tabs, .layer-list';
   const stripAt = (el) => {
     for (let n = el && el.closest(STRIPS); n; n = n.parentElement && n.parentElement.closest(STRIPS)) {
       if (n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX !== 'visible') return n;
     }
     return null;
   };
+  function syncStripFade(n) {
+    if (!n || !n.classList) return;
+    const wide = n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX !== 'visible';
+    n.classList.toggle('more-l', wide && n.scrollLeft > 2);
+    n.classList.toggle('more-r', wide && n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+  }
+  function syncAllStripFades(root = document) {
+    requestAnimationFrame(() => root.querySelectorAll('.thumbs, .chips, .swatches, .sec-tabs, .layer-list').forEach(syncStripFade));
+  }
   function bindStrips() {
+    document.addEventListener('scroll', (e) => {
+      if (e.target && e.target.matches && e.target.matches('.thumbs, .chips, .swatches, .sec-tabs, .layer-list')) syncStripFade(e.target);
+    }, { capture: true, passive: true });
+    window.addEventListener('resize', () => {
+      syncAllStripFades();
+      if (phase === 'edit' && !tab && desktopDock()) openTool(lastTab.color || 'color');
+    });
     document.addEventListener('wheel', (e) => {
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       const n = stripAt(e.target);
@@ -6516,6 +6535,7 @@
   /* На главный экран: карточка остаётся черновиком, её можно продолжить с того же места. */
   async function goHome() {
     setMore(false);
+    setTab('');
     if (phase === 'edit') {
       clearTimeout(draftTimer);
       await writeDraft();
@@ -6977,9 +6997,9 @@
       const b = e.target.closest('[data-sec]');
       if (!b) return;
       /* разделы видны и при открытой панели: нажатие на другой переключает сразу, правки прошлого остаются,
-         нажатие на открытый закрывает его. Открывается та вкладка раздела, где была в прошлый раз */
+         нажатие на открытый закрывает его (только на телефоне; на ПК правая панель всегда открыта). */
       const sec = SECTIONS.find((x) => x.id === b.dataset.sec);
-      if (secOf(tab) === sec) return closeTool(true);
+      if (secOf(tab) === sec) return desktopDock() ? undefined : closeTool(true);
       const list = visibleTabs(sec);
       openTool(list.some(([id]) => id === lastTab[sec.id]) ? lastTab[sec.id] : list[0][0]);
     });
@@ -7012,7 +7032,10 @@
     }));
     cmp.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && tab && !document.querySelector('.app').classList.contains('view')) closeTool(true);
+      if (e.key === 'Escape' && tab && !document.querySelector('.app').classList.contains('view')) {
+        if (!desktopDock()) closeTool(true);
+        else if (tab === 'styles') openTool(lastTab.color || 'color');
+      }
     });
     $('modeSeg').addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -7188,6 +7211,39 @@
   const secOf = (id) => SECTIONS.find((x) => x.tabs.some(([tb]) => tb === id));
   /* в коллаже фигур нет */
   const visibleTabs = (sec) => sec.tabs.filter(([id]) => !(id === 'motif' && collageTpl()));
+  function tabEdited(id) {
+    const d = defaults();
+    const a = state.adjust || d.adjust;
+    if (id === 'photo') {
+      const s = slots[activeSlot];
+      return !!(s && (Math.abs((s.zoom || 1) - 1) > 1e-3 || Math.abs(s.x || 0) > 1e-3 || Math.abs(s.y || 0) > 1e-3 || s.flip || s.turn || Math.abs(s.tilt || 0) > 1e-3));
+    }
+    if (id === 'color') {
+      return !!(a.look || a.lut || ['b', 'c', 's', 'w', 't', 'sh', 'hl', 'f', 'v', 'k', 'cl', 'gl', 'ca', 'tsA', 'thA', 'stA'].some((k) => Number(a[k] || 0) !== Number(d.adjust[k] || 0)));
+    }
+    if (id === 'motif') return state.motif !== d.motif;
+    if (id === 'fx') return !!(state.fx.id || state.fx2.id || (state.scan && state.scan.on));
+    if (id === 'film') return !!(a.g || a.lkA || a.spA || a.fl || a.ds);
+    if (id === 'collage') return !!state.collage;
+    if (id === 'paper') return state.paperPos !== d.paperPos || state.paper !== d.paper || state.paperColor !== d.paperColor;
+    if (id === 'format') return state.ratio !== d.ratio;
+    if (id === 'note') {
+      const n = state.note || d.note;
+      return !!((n.title && n.title !== SAMPLE_TITLE) || n.place || n.showDate || n.moon || n.mood);
+    }
+    if (id === 'layers') return state.layers.some((l) => l.type !== 'ink');
+    if (id === 'draw') return state.layers.some((l) => l.type === 'ink');
+    return false;
+  }
+  function syncSecDots() {
+    document.querySelectorAll('#tools [data-sec]').forEach((b) => {
+      const sec = SECTIONS.find((x) => x.id === b.dataset.sec);
+      b.classList.toggle('has-edit', !!sec && visibleTabs(sec).some(([id]) => tabEdited(id)));
+    });
+    document.querySelectorAll('#secTabs [data-tab]').forEach((b) => {
+      b.classList.toggle('has-edit', tabEdited(b.dataset.tab));
+    });
+  }
   function syncSecTabs() {
     const sec = secOf(tab);
     document.querySelectorAll('#tools [data-sec]').forEach((b) => b.classList.toggle('on', !!sec && b.dataset.sec === sec.id));
@@ -7195,12 +7251,16 @@
     const list = sec ? visibleTabs(sec) : [];
     box.hidden = list.length < 2;
     box.replaceChildren();
-    list.forEach(([id, name]) => chip(box, t(name), id === tab, () => {
-      if (id === tab) return;
-      document.querySelector('.panels').scrollTop = 0;
-      setTab(id);
-      showHint(id);
-    }));
+    list.forEach(([id, name]) => {
+      const b = chip(box, t(name), id === tab, () => {
+        if (id === tab) return;
+        document.querySelector('.panels').scrollTop = 0;
+        setTab(id);
+        showHint(id);
+      });
+      b.dataset.tab = id;
+    });
+    syncSecDots();
     /* открытая вкладка видна целиком, даже если ряд не помещается */
     const on = box.querySelector('.on');
     if (on) requestAnimationFrame(() => {
@@ -7211,6 +7271,7 @@
       if (right + 8 <= box.clientWidth) box.scrollLeft = 0;
       else if (r.right > b.right) box.scrollLeft += r.right - b.right + 8;
       else if (r.left < b.left) box.scrollLeft -= b.left - r.left + 8;
+      syncStripFade(box);
     });
   }
 
@@ -7391,6 +7452,7 @@
     tab = next || '';
     const app = document.querySelector('.app');
     app.classList.toggle('tool-open', !!tab);
+    app.classList.toggle('tool-styles', tab === 'styles');
     if (!tab) app.classList.remove('dock-full');
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
     /* в «Рисунке» палец по карточке рисует, а не двигает фото */
@@ -7422,6 +7484,7 @@
     if (openPanel) {
       openPanel.querySelectorAll('.thumbs').forEach((row) => keepInView(row, true));
       foldHints(openPanel);
+      syncAllStripFades(openPanel);
     }
     if (tab === 'fx') syncFx();
     if (tab === 'film') syncColor();
@@ -7520,10 +7583,18 @@
     const text = (min < 0 && v > 0 ? '+' : '') + v.toFixed(digits);
     return I18n.lang === 'ru' ? text.replace('.', ',') : text;
   }
+  function paintRange(el) {
+    if (!el) return;
+    const min = Number(el.min) || 0;
+    const max = Number(el.max) || 100;
+    const pct = max > min ? ((Number(el.value) - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+  }
   function refreshSlider(lab) {
     const el = lab.querySelector('input[type="range"]');
     const head = lab.querySelector('.sl-head');
     if (!el || !head) return;
+    paintRange(el);
     head.querySelector('.sl-val').textContent = sliderText(el);
     const def = sliderDef(el);
     const changed = def != null && Math.abs(Number(el.value) - Number(def)) > 1e-6;
@@ -7562,12 +7633,14 @@
     });
     /* значения меняются и из кода (шаблоны, отмена), поэтому видимые ползунки сверяются сами */
     document.addEventListener('input', (e) => {
+      if (e.target && e.target.type === 'range') paintRange(e.target);
       const lab = e.target.closest && e.target.closest('label.slider');
       if (lab) refreshSlider(lab);
     });
     setInterval(() => {
       if (document.hidden) return;
       document.querySelectorAll('label.slider').forEach((lab) => { if (lab.offsetParent) refreshSlider(lab); });
+      document.querySelectorAll('input[type="range"]').forEach((el) => { if (el.offsetParent && !el.closest('label.slider')) paintRange(el); });
     }, 400);
   }
 
@@ -7600,6 +7673,7 @@
     $('stickerSheetBtn').onclick = stickerSheet;
     ['noteDate', 'noteMoon'].forEach((id) => $(id).addEventListener('input', syncMoonName));
     $('starterPick').onclick = () => $('uploadBtn').click();
+    $('starterDrop').onclick = () => $('uploadBtn').click();
     $('starterCam').onclick = () => $('shutter').click();
     $('starterSample').onclick = () => $('startSample').click();
     bindHome();
