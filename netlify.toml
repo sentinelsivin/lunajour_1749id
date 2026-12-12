@@ -25,6 +25,12 @@
   [headers.values]
     Content-Type = "application/wasm"
 
+# Приложение роликов: короткий адрес /video
+[[redirects]]
+  from = "/video"
+  to = "/video.html"
+  status = 200
+
 # «Поделиться» из галереи обычно перехватывает sw.js. Если его ещё нет (первый запуск), открываем приложение, а не ошибку.
 [[redirects]]
   from = "/share"

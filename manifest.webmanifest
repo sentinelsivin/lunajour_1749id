@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "Lunajour",
   "short_name": "Lunajour",
-  "description": "Фото сквозь звёзды, точки и слова",
+  "description": "Карточки: фото сквозь звёзды, точки и слова",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",

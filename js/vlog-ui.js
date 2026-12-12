@@ -3927,11 +3927,13 @@ window.Vlog = (function () {
     if (open) syncAll();
   }
 
-  /* системная «Назад»: закрыть шторку, снять выбор, потом выйти из ролика */
-  function back() {
+  /* системная «Назад»: закрыть шторку, снять выбор, потом выйти из ролика.
+     exit = false: выходить некуда (ролик открыт как отдельное приложение), тогда false — пусть «Назад» закроет приложение */
+  function back(exit = true) {
     if (!open) return false;
     if (sheet) { openSheet(''); return true; }
     if (overlay() || clip() || multiOn() || join >= 0) { multi.clear(); join = -1; selectOv(''); select(-1); return true; }
+    if (!exit) return false;
     $('vlogBack').click();
     return true;
   }
